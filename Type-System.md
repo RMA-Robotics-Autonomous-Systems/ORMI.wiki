@@ -8,12 +8,12 @@ All data exchanged between workers and widgets follows a consistent format:
 
 ```typescript
 interface Message {
-  topic: string;           // ROS topic name
-  type: string;            // Message type (e.g., geometry_msgs/Pose)
-  data: any;              // Serialized message data
-  timestamp: number;       // Unix timestamp (ms)
-  frameId: string;        // Reference frame
-  transferables?: ArrayBuffer[]; // Zero-copy data
+	topic: string; // ROS topic name
+	type: string; // Message type (e.g., geometry_msgs/Pose)
+	data: any; // Serialized message data
+	timestamp: number; // Unix timestamp (ms)
+	frameId: string; // Reference frame
+	transferables?: ArrayBuffer[]; // Zero-copy data
 }
 ```
 
@@ -33,17 +33,17 @@ Define custom message types for your datasources:
 
 ```typescript
 interface MyCustomType {
-  id: string;
-  value: number;
-  confidence: number;
+	id: string;
+	value: number;
+	confidence: number;
 }
 
 // In datasource worker
 ctx.publish(
-  '/my-topic',
-  JSON.stringify(myData as MyCustomType),
-  Date.now(),
-  'base_link'
+	"/my-topic",
+	JSON.stringify(myData as MyCustomType),
+	Date.now(),
+	"base_link",
 );
 ```
 
@@ -52,18 +52,18 @@ ctx.publish(
 Register custom types with the type registry for validation:
 
 ```typescript
-import { TypeRegistry } from '@workspace/ormi-core';
+import { TypeRegistry } from "@workspace/ormi-core";
 
 TypeRegistry.register({
-  name: 'my.CustomType',
-  schema: {
-    type: 'object',
-    properties: {
-      id: { type: 'string' },
-      value: { type: 'number' },
-      confidence: { type: 'number' }
-    }
-  }
+	name: "my.CustomType",
+	schema: {
+		type: "object",
+		properties: {
+			id: { type: "string" },
+			value: { type: "number" },
+			confidence: { type: "number" },
+		},
+	},
 });
 ```
 
@@ -72,7 +72,7 @@ TypeRegistry.register({
 Convert between raw buffer and typed objects:
 
 ```typescript
-import { RawTypeConverter } from '@workspace/ormi-core';
+import { RawTypeConverter } from "@workspace/ormi-core";
 
 const typed = RawTypeConverter.toTyped(rawBuffer);
 const raw = RawTypeConverter.toRaw(typedObject);
@@ -84,17 +84,21 @@ Point clouds use zero-copy transfers for performance:
 
 ```typescript
 const points = new Float32Array([
-  x0, y0, z0,  // Point 1
-  x1, y1, z1,  // Point 2
-  // ...
+	x0,
+	y0,
+	z0, // Point 1
+	x1,
+	y1,
+	z1, // Point 2
+	// ...
 ]);
 
 ctx.publish(
-  '/points',
-  points,
-  Date.now(),
-  'camera_frame',
-  [points.buffer]  // Transfer buffer (zero-copy)
+	"/points",
+	points,
+	Date.now(),
+	"camera_frame",
+	[points.buffer], // Transfer buffer (zero-copy)
 );
 ```
 
@@ -104,7 +108,7 @@ Widgets declare which types they support:
 
 ```typescript
 interface WidgetDefinition {
-  supportedTypes?: string[];  // e.g., ['geometry_msgs/Pose', 'nav_msgs/Odometry']
+	supportedTypes?: string[]; // e.g., ['geometry_msgs/Pose', 'nav_msgs/Odometry']
 }
 ```
 

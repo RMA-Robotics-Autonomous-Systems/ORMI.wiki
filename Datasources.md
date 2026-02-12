@@ -5,6 +5,7 @@ Datasources connect ORMI to external data providers. They run in Web Workers for
 ### What are Datasources?
 
 Datasources provide:
+
 - Connection management to external systems
 - Topic discovery and subscription
 - Real-time data streaming
@@ -15,22 +16,23 @@ Datasources provide:
 Datasources operate in dedicated Web Workers:
 
 **Benefits:**
-- ✨ Non-blocking network I/O (main thread stays responsive)
-- 🔄 Type-safe RPC communication
-- 📡 Zero-copy data transfers (Float32Array)
-- 🛡️ Isolation (worker crashes don't crash the app)
-- ⏱️ Buffered updates at 30Hz
+
+- Non-blocking network I/O maintains main thread responsiveness
+- Type-safe RPC communication between threads
+- Zero-copy data transfers for large arrays (Float32Array)
+- Isolated worker execution prevents crashes from affecting application stability
+- Buffered updates at 30Hz for consistent performance
 
 ### Datasource Definition
 
 ```typescript
 interface DatasourceDefinition {
-  id: string;                        // Unique identifier
-  name: string;                      // Display name
-  description?: string;              // Help text
-  schema: JSONSchema7;               // Configuration schema
-  uischema: UISchemaElement;        // Form layout
-  Provider: React.ComponentType;    // React provider component
+	id: string; // Unique identifier
+	name: string; // Display name
+	description?: string; // Help text
+	schema: JSONSchema7; // Configuration schema
+	uischema: UISchemaElement; // Form layout
+	Provider: React.ComponentType; // React provider component
 }
 ```
 
@@ -39,53 +41,53 @@ interface DatasourceDefinition {
 **Step 1: Create the worker** (`my-datasource.worker.ts`):
 
 ```typescript
-import { createDatasourceWorker } from '@workspace/ormi-core';
+import { createDatasourceWorker } from "@workspace/ormi-core";
 
 createDatasourceWorker((ctx) => ({
-  async init(settings: MySettings) {
-    // Initialize connection
-    this.connection = await connect(settings.url);
-  },
+	async init(settings: MySettings) {
+		// Initialize connection
+		this.connection = await connect(settings.url);
+	},
 
-  async listTopics() {
-    // Return available topics
-    return [
-      {
-        topic: '/sensor/temperature',
-        type: 'sensor_msgs/Temperature',
-        size: 0
-      },
-      {
-        topic: '/sensor/humidity',
-        type: 'sensor_msgs/RelativeHumidity',
-        size: 0
-      }
-    ];
-  },
+	async listTopics() {
+		// Return available topics
+		return [
+			{
+				topic: "/sensor/temperature",
+				type: "sensor_msgs/Temperature",
+				size: 0,
+			},
+			{
+				topic: "/sensor/humidity",
+				type: "sensor_msgs/RelativeHumidity",
+				size: 0,
+			},
+		];
+	},
 
-  async subscribe(topic) {
-    // Start streaming data for this topic
-    const subscription = this.connection.on(topic.topic, (data) => {
-      ctx.publish(
-        topic.topic,
-        JSON.stringify(data),
-        Date.now(),
-        'base_frame'
-      );
-    });
+	async subscribe(topic) {
+		// Start streaming data for this topic
+		const subscription = this.connection.on(topic.topic, (data) => {
+			ctx.publish(
+				topic.topic,
+				JSON.stringify(data),
+				Date.now(),
+				"base_frame",
+			);
+		});
 
-    // Return unsubscribe function
-    return () => subscription.unsubscribe();
-  },
+		// Return unsubscribe function
+		return () => subscription.unsubscribe();
+	},
 
-  async unsubscribe(topic) {
-    // Cleanup handled by subscribe return
-  },
+	async unsubscribe(topic) {
+		// Cleanup handled by subscribe return
+	},
 
-  async shutdown() {
-    // Clean up resources
-    await this.connection?.close();
-  }
+	async shutdown() {
+		// Clean up resources
+		await this.connection?.close();
+	},
 }));
 ```
 
@@ -141,11 +143,11 @@ export const MyDatasourceDefinition: DatasourceDefinition = {
 
 ```typescript
 this.addFilter(PluginsHooks.DATASOURCES_LIST, {
-  id: "my-datasources",
-  filter: (datasources) => {
-    datasources.push(MyDatasourceDefinition());
-    return datasources;
-  },
+	id: "my-datasources",
+	filter: (datasources) => {
+		datasources.push(MyDatasourceDefinition());
+		return datasources;
+	},
 });
 ```
 

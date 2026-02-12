@@ -2,15 +2,15 @@
 
 Welcome to the ORMI-CORE developer documentation. This guide covers everything you need to extend the webapp through plugins, widgets, datasources, and custom renderers.
 
-## 🚀 Quick Start
+## Quick Start
 
 - **[Installation & Setup](Installation)** — Get ORMI running with Docker or locally
 - **[Plugin System Overview](Plugin-System)** — Understand hooks and plugin architecture
 - **[Creating Your First Plugin](Creating-a-Plugin)** — Step-by-step guide
 
-## 📚 Core Concepts
+## Core Concepts
 
-ORMI-CORE is a **modular, plugin-based framework** for building real-time data visualization dashboards.
+ORMI-CORE is a modular, plugin-based framework for building real-time data visualization dashboards.
 
 ### What Can You Build?
 
@@ -55,12 +55,13 @@ graph TB
 ```
 
 **Key Features:**
-- ✨ Worker-based datasources for non-blocking I/O
-- 🔄 Type-safe RPC protocol between threads
-- 📡 Zero-copy transfers for large data (Float32Array)
-- 🎯 Buffered updates at 30Hz (configurable)
 
-## 📖 Documentation
+- Worker-based datasources for non-blocking I/O
+- Type-safe RPC protocol between threads
+- Zero-copy transfers for large data (Float32Array)
+- Buffered updates at 30Hz (configurable)
+
+## Documentation
 
 ### Getting Started
 
@@ -100,7 +101,7 @@ graph TB
 - [Creating a Datasource](Creating-a-Datasource)
 - [Creating a Custom Renderer](Creating-a-Custom-Renderer)
 
-## 🛠 Tech Stack
+## Technology Stack
 
 - **Turborepo** — Monorepo build orchestration
 - **TypeScript** — Type-safe development
@@ -108,7 +109,7 @@ graph TB
 - **JSON Forms** — Configuration UIs
 - **Bun** — Package manager & runtime
 
-## 📦 Repository Structure
+## Repository Structure
 
 ```
 apps/
@@ -122,8 +123,8 @@ plugins/
   └─ ormi-*        Plugin implementations
 ```
 
-## 🆘 Need Help?
+## Help and Resources
 
-- Check [Quick Reference](Quick-Reference) for common patterns
-- See example plugins in `plugins/` directory
-- Review [Plugin System](Plugin-System) documentation
+- Check [Quick Reference](Quick-Reference) for common patterns and code examples
+- Review example plugins in the `plugins/` directory
+- See [Plugin System](Plugin-System) documentation for detailed technical information

@@ -5,7 +5,7 @@ Understanding how data moves through ORMI-CORE is essential for building widgets
 ### High-Level Architecture
 
 ```
-Datasource (Worker) 
+Datasource (Worker)
     ↓ (RPC Protocol)
 WorkerDatasourceHost
     ↓ (Publish)
@@ -46,6 +46,7 @@ graph LR
 ### Data Types
 
 Topics use standardized message types:
+
 - Point clouds (Float32Array)
 - Transforms (6DOF poses)
 - Sensor data (temperature, pressure, etc.)
@@ -63,7 +64,7 @@ ctx.publish(topic, data, timestamp, frameId, [transferableObjects]);
 
 // In main thread
 datasource.subscribe(topic, (data, timestamp) => {
-  // Handle data update
+	// Handle data update
 });
 ```
 

@@ -10,17 +10,21 @@ See [Creating a Plugin](Creating-a-Plugin) for complete datasource example with 
 
 ```typescript
 // src/datasources/worker.ts
-import { createDatasourceWorker } from '@workspace/ormi-core';
+import { createDatasourceWorker } from "@workspace/ormi-core";
 
 createDatasourceWorker((ctx) => ({
-  async init(settings) { /* setup */ },
-  async listTopics() { return []; },
-  async subscribe(topic) { 
-    ctx.publish(topic.topic, data, Date.now(), 'frame');
-    return () => {};
-  },
-  async unsubscribe(topic) { },
-  async shutdown() { }
+	async init(settings) {
+		/* setup */
+	},
+	async listTopics() {
+		return [];
+	},
+	async subscribe(topic) {
+		ctx.publish(topic.topic, data, Date.now(), "frame");
+		return () => {};
+	},
+	async unsubscribe(topic) {},
+	async shutdown() {},
 }));
 ```
 
@@ -41,11 +45,11 @@ function MyDatasourceProvider({ children, props }) {
 
 ```typescript
 this.addFilter(PluginsHooks.DATASOURCES_LIST, {
-  id: "my-datasources",
-  filter: (datasources) => {
-    datasources.push(MyDatasourceDefinition);
-    return datasources;
-  }
+	id: "my-datasources",
+	filter: (datasources) => {
+		datasources.push(MyDatasourceDefinition);
+		return datasources;
+	},
 });
 ```
 

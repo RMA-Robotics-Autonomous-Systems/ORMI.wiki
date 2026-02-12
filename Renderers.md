@@ -5,6 +5,7 @@ Renderers are custom JSON Forms components for specialized input controls in wid
 ### What are Renderers?
 
 Renderers extend JSON Forms to provide domain-specific UI components:
+
 - Topic selection with validation
 - Complex configuration interfaces
 - Custom data type editors
@@ -43,11 +44,11 @@ Register renderers in your plugin:
 
 ```typescript
 this.addFilter(PluginsHooks.RENDERERS_LIST, {
-  id: "my-renderers",
-  filter: (renderers) => {
-    renderers.push(TopicSelectorRenderer);
-    return renderers;
-  },
+	id: "my-renderers",
+	filter: (renderers) => {
+		renderers.push(TopicSelectorRenderer);
+		return renderers;
+	},
 });
 ```
 

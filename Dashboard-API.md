@@ -6,29 +6,29 @@ Dashboard state management and operations.
 
 ```typescript
 interface Dashboard {
-  id: string;
-  name: string;
-  description?: string;
-  layout: LayoutModel;
-  widgets: WidgetInstance[];
-  datasources: DatasourceInstance[];
-  created: Date;
-  updated: Date;
-  userId: string;
+	id: string;
+	name: string;
+	description?: string;
+	layout: LayoutModel;
+	widgets: WidgetInstance[];
+	datasources: DatasourceInstance[];
+	created: Date;
+	updated: Date;
+	userId: string;
 }
 
 interface WidgetInstance {
-  id: string;
-  definitionId: string;
-  config: Record<string, any>;
-  topic?: string;
-  position: LayoutNode;
+	id: string;
+	definitionId: string;
+	config: Record<string, any>;
+	topic?: string;
+	position: LayoutNode;
 }
 
 interface DatasourceInstance {
-  id: string;
-  definitionId: string;
-  config: Record<string, any>;
+	id: string;
+	definitionId: string;
+	config: Record<string, any>;
 }
 ```
 

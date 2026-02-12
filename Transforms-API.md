@@ -6,17 +6,17 @@ Coordinate system transformation API.
 
 ```typescript
 interface Transform {
-  translation: [x: number, y: number, z: number];
-  rotation: [qx: number, qy: number, qz: number, qw: number];
+	translation: [x: number, y: number, z: number];
+	rotation: [qx: number, qy: number, qz: number, qw: number];
 }
 
 interface TransformMessage {
-  header: {
-    frameId: string;
-    stamp: number;
-  };
-  childFrameId: string;
-  transform: Transform;
+	header: {
+		frameId: string;
+		stamp: number;
+	};
+	childFrameId: string;
+	transform: Transform;
 }
 ```
 
@@ -26,11 +26,7 @@ interface TransformMessage {
 const { transform, getFrames } = useTransforms();
 
 // Transform a point
-const point = transform(
-  originalPoint,
-  sourceFrame,
-  targetFrame
-);
+const point = transform(originalPoint, sourceFrame, targetFrame);
 
 // Get available frames
 const frames = getFrames();

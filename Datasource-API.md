@@ -6,23 +6,23 @@ Complete datasource interface and patterns.
 
 ```typescript
 interface DatasourceDefinition {
-  // Unique identifier
-  id: string;
-  
-  // Display name
-  name: string;
-  
-  // Optional description
-  description?: string;
-  
-  // JSON Schema for settings
-  schema: JSONSchema7;
-  
-  // UI form layout
-  uischema: UISchemaElement;
-  
-  // React provider component
-  Provider: React.ComponentType<DatasourceProviderProps>;
+	// Unique identifier
+	id: string;
+
+	// Display name
+	name: string;
+
+	// Optional description
+	description?: string;
+
+	// JSON Schema for settings
+	schema: JSONSchema7;
+
+	// UI form layout
+	uischema: UISchemaElement;
+
+	// React provider component
+	Provider: React.ComponentType<DatasourceProviderProps>;
 }
 ```
 
@@ -30,14 +30,14 @@ interface DatasourceDefinition {
 
 ```typescript
 interface DatasourceProviderProps {
-  // Datasource configuration
-  props: {
-    id: string;
-    [key: string]: any;
-  };
-  
-  // Child components
-  children: React.ReactNode;
+	// Datasource configuration
+	props: {
+		id: string;
+		[key: string]: any;
+	};
+
+	// Child components
+	children: React.ReactNode;
 }
 ```
 
@@ -49,16 +49,16 @@ Inside the worker, use the RPC context:
 createDatasourceWorker((ctx) => ({
   // Initialize connection
   async init(settings: T): Promise<void>;
-  
+
   // List available topics
   async listTopics(): Promise<Topic[]>;
-  
+
   // Subscribe to topic
   async subscribe(topic: Topic): Promise<() => void>;
-  
+
   // Unsubscribe from topic
   async unsubscribe(topic: Topic): Promise<void>;
-  
+
   // Shutdown and cleanup
   async shutdown(): Promise<void>;
 }))
@@ -92,14 +92,14 @@ ctx.onAction(
 
 ```typescript
 interface Topic {
-  // Full topic name (e.g., '/sensor/temperature')
-  topic: string;
-  
-  // Message type (e.g., 'sensor_msgs/Temperature')
-  type: string;
-  
-  // Approximate message size in bytes
-  size: number;
+	// Full topic name (e.g., '/sensor/temperature')
+	topic: string;
+
+	// Message type (e.g., 'sensor_msgs/Temperature')
+	type: string;
+
+	// Approximate message size in bytes
+	size: number;
 }
 ```
 
@@ -129,16 +129,13 @@ function MyDatasourceProvider({ props, children }: ProviderProps) {
 ```typescript
 // Subscribe to all topics
 datasource.subscribeToAll((data, timestamp) => {
-  // Handle any data
+	// Handle any data
 });
 
 // Subscribe to specific topic
-const unsubscribe = datasource.subscribe(
-  '/sensor/temp',
-  (data, timestamp) => {
-    // Handle topic data
-  }
-);
+const unsubscribe = datasource.subscribe("/sensor/temp", (data, timestamp) => {
+	// Handle topic data
+});
 
 // Unsubscribe
 unsubscribe();
@@ -147,12 +144,12 @@ unsubscribe();
 ### Error Handling
 
 ```typescript
-datasource.on('error', (error, topic) => {
-  console.error(`Error on ${topic}:`, error);
+datasource.on("error", (error, topic) => {
+	console.error(`Error on ${topic}:`, error);
 });
 
-datasource.on('warning', (message, topic) => {
-  console.warn(`Warning on ${topic}:`, message);
+datasource.on("warning", (message, topic) => {
+	console.warn(`Warning on ${topic}:`, message);
 });
 ```
 
@@ -163,11 +160,11 @@ For zero-copy transfers of large buffers:
 ```typescript
 const buffer = new Float32Array(1000000);
 ctx.publish(
-  '/points',
-  buffer,
-  Date.now(),
-  'frame',
-  [buffer.buffer]  // Transfer ownership
+	"/points",
+	buffer,
+	Date.now(),
+	"frame",
+	[buffer.buffer], // Transfer ownership
 );
 ```
 
@@ -179,10 +176,10 @@ Workers automatically clean up after 5 seconds:
 async shutdown() {
   // Clean up connections
   await this.client?.close();
-  
+
   // Cancel timers
   clearInterval(this.updateTimer);
-  
+
   // Release resources
   this.buffer = null;
 }

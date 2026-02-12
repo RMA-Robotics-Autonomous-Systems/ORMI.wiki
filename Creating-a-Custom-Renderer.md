@@ -30,15 +30,15 @@ export const MyRendererDefinition: RendererDefinition = {
 ```typescript
 function TopicSelectorRenderer({ data, onChange }) {
   const [topics, setTopics] = React.useState([]);
-  
+
   React.useEffect(() => {
     // Load available topics
     loadTopics().then(setTopics);
   }, []);
-  
+
   return (
-    <select 
-      value={data || ''} 
+    <select
+      value={data || ''}
       onChange={(e) => onChange(e.target.value)}
     >
       <option>Select topic...</option>
@@ -54,11 +54,11 @@ function TopicSelectorRenderer({ data, onChange }) {
 
 ```typescript
 this.addFilter(PluginsHooks.RENDERERS_LIST, {
-  id: "my-renderers",
-  filter: (renderers) => {
-    renderers.push(MyRendererDefinition);
-    return renderers;
-  }
+	id: "my-renderers",
+	filter: (renderers) => {
+		renderers.push(MyRendererDefinition);
+		return renderers;
+	},
 });
 ```
 

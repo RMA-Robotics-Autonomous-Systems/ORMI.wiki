@@ -25,17 +25,27 @@ export function MyWidgetDefinition(): WidgetDefinition {
 ### Creating a Datasource
 
 ```typescript
-import { createDatasourceWorker } from '@workspace/ormi-core';
+import { createDatasourceWorker } from "@workspace/ormi-core";
 
 createDatasourceWorker((ctx) => ({
-  async init(settings) { /* setup */ },
-  async listTopics() { return []; },
-  async subscribe(topic) { 
-    ctx.publish(topic.topic, data, Date.now(), 'frame');
-    return () => { /* cleanup */ };
-  },
-  async unsubscribe(topic) { /* cleanup */ },
-  async shutdown() { /* cleanup */ }
+	async init(settings) {
+		/* setup */
+	},
+	async listTopics() {
+		return [];
+	},
+	async subscribe(topic) {
+		ctx.publish(topic.topic, data, Date.now(), "frame");
+		return () => {
+			/* cleanup */
+		};
+	},
+	async unsubscribe(topic) {
+		/* cleanup */
+	},
+	async shutdown() {
+		/* cleanup */
+	},
 }));
 ```
 
@@ -43,31 +53,31 @@ createDatasourceWorker((ctx) => ({
 
 ```typescript
 React.useEffect(() => {
-  const unsubscribe = datasource.subscribe(topic, (data, timestamp) => {
-    setData(data);
-  });
-  return unsubscribe;
+	const unsubscribe = datasource.subscribe(topic, (data, timestamp) => {
+		setData(data);
+	});
+	return unsubscribe;
 }, [topic, datasource]);
 ```
 
 ### Creating a Plugin
 
 ```typescript
-import { Plugin, PluginsHooks } from '@workspace/ormi-plugins';
+import { Plugin, PluginsHooks } from "@workspace/ormi-plugins";
 
 class MyPlugin extends Plugin {
-  constructor() {
-    super();
-    this.name = "My Plugin";
-    
-    this.addFilter(PluginsHooks.WIDGETS_LIST, {
-      id: "my-widgets",
-      filter: (widgets) => {
-        widgets.push(MyWidgetDefinition());
-        return widgets;
-      },
-    });
-  }
+	constructor() {
+		super();
+		this.name = "My Plugin";
+
+		this.addFilter(PluginsHooks.WIDGETS_LIST, {
+			id: "my-widgets",
+			filter: (widgets) => {
+				widgets.push(MyWidgetDefinition());
+				return widgets;
+			},
+		});
+	}
 }
 ```
 
@@ -97,13 +107,13 @@ import { useTransforms } from '@workspace/ormi-core';
 
 function MyComponent() {
   const { transform } = useTransforms();
-  
+
   const transformed = transform(
     point,
     'source_frame',
     'target_frame'
   );
-  
+
   return <div>{JSON.stringify(transformed)}</div>;
 }
 ```
@@ -143,18 +153,18 @@ if (error) {
 
 ```typescript
 interface DashboardConfig {
-  id: string;
-  name: string;
-  layout: LayoutModel;
-  widgets: WidgetInstance[];
-  datasources: DatasourceInstance[];
+	id: string;
+	name: string;
+	layout: LayoutModel;
+	widgets: WidgetInstance[];
+	datasources: DatasourceInstance[];
 }
 
 interface WidgetInstance {
-  id: string;
-  definition: string;  // widget id
-  config: Record<string, any>;
-  topic?: string;
+	id: string;
+	definition: string; // widget id
+	config: Record<string, any>;
+	topic?: string;
 }
 ```
 
@@ -163,27 +173,27 @@ interface WidgetInstance {
 ```typescript
 // Widget
 interface WidgetDefinition {
-  id: string;
-  name: string;
-  schema: JSONSchema7;
-  uischema: UISchemaElement;
-  Component: React.ComponentType<WidgetProps>;
+	id: string;
+	name: string;
+	schema: JSONSchema7;
+	uischema: UISchemaElement;
+	Component: React.ComponentType<WidgetProps>;
 }
 
 // Datasource
 interface DatasourceDefinition {
-  id: string;
-  name: string;
-  schema: JSONSchema7;
-  uischema: UISchemaElement;
-  Provider: React.ComponentType;
+	id: string;
+	name: string;
+	schema: JSONSchema7;
+	uischema: UISchemaElement;
+	Provider: React.ComponentType;
 }
 
 // Topic
 interface Topic {
-  topic: string;
-  type: string;
-  size: number;
+	topic: string;
+	type: string;
+	size: number;
 }
 ```
 
@@ -191,10 +201,10 @@ interface Topic {
 
 ```typescript
 // Enable debug logging in worker
-console.log('Worker: subscribing to', topic);
+console.log("Worker: subscribing to", topic);
 
 // Check RPC communication
-console.log('RPC message:', method, args);
+console.log("RPC message:", method, args);
 
 // Verify data flow
 ctx.publish(topic, data, Date.now(), frameId);
@@ -211,29 +221,32 @@ ctx.publish(topic, data, Date.now(), frameId);
 ### Common Patterns
 
 **Conditional topic subscription:**
+
 ```typescript
 useEffect(() => {
-  if (!config.topic) return;
-  const unsubscribe = datasource.subscribe(config.topic, onData);
-  return unsubscribe;
+	if (!config.topic) return;
+	const unsubscribe = datasource.subscribe(config.topic, onData);
+	return unsubscribe;
 }, [config.topic]);
 ```
 
 **Config with defaults:**
+
 ```typescript
 const config = {
-  title: 'Default Title',
-  ...userConfig
+	title: "Default Title",
+	...userConfig,
 };
 ```
 
 **Loading state:**
+
 ```typescript
 const [loading, setLoading] = useState(true);
 useEffect(() => {
-  setLoading(true);
-  // operation
-  setLoading(false);
+	setLoading(true);
+	// operation
+	setLoading(false);
 }, []);
 ```
 

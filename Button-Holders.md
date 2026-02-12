@@ -5,6 +5,7 @@ Button Holders allow you to add custom buttons to widget title bars for addition
 ### What are Button Holders?
 
 Button Holders provide a way to extend widget title bars with:
+
 - Custom action buttons
 - Settings controls
 - Status indicators
@@ -32,23 +33,23 @@ function MyWidget({ buttonHolder }: WidgetProps) {
 
 ```typescript
 class MyPlugin extends Plugin {
-  constructor() {
-    super();
-    this.addFilter(PluginsHooks.BUTTON_HOLDERS_LIST, {
-      id: "my-buttons",
-      filter: (buttons) => {
-        buttons.push({
-          id: 'refresh-button',
-          label: 'Refresh',
-          icon: 'rotate-right',
-          onClick: (widgetId) => {
-            // Handle button click
-          }
-        });
-        return buttons;
-      },
-    });
-  }
+	constructor() {
+		super();
+		this.addFilter(PluginsHooks.BUTTON_HOLDERS_LIST, {
+			id: "my-buttons",
+			filter: (buttons) => {
+				buttons.push({
+					id: "refresh-button",
+					label: "Refresh",
+					icon: "rotate-right",
+					onClick: (widgetId) => {
+						// Handle button click
+					},
+				});
+				return buttons;
+			},
+		});
+	}
 }
 ```
 
@@ -56,12 +57,12 @@ class MyPlugin extends Plugin {
 
 ```typescript
 interface ButtonDefinition {
-  id: string;
-  label: string;
-  icon?: string;
-  tooltip?: string;
-  onClick: (widgetId: string) => void;
-  condition?: (widget: WidgetInstance) => boolean;
+	id: string;
+	label: string;
+	icon?: string;
+	tooltip?: string;
+	onClick: (widgetId: string) => void;
+	condition?: (widget: WidgetInstance) => boolean;
 }
 ```
 

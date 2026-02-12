@@ -6,29 +6,29 @@ Complete widget interface and patterns.
 
 ```typescript
 interface WidgetDefinition {
-  // Unique identifier
-  id: string;
-  
-  // Display name
-  name: string;
-  
-  // Optional description
-  description?: string;
-  
-  // JSON Schema for configuration
-  schema: JSONSchema7;
-  
-  // UI form layout
-  uischema: UISchemaElement;
-  
-  // React component
-  Component: React.ComponentType<WidgetProps>;
-  
-  // Message types supported
-  supportedTypes?: string[];
-  
-  // Default configuration
-  defaultConfig?: Record<string, any>;
+	// Unique identifier
+	id: string;
+
+	// Display name
+	name: string;
+
+	// Optional description
+	description?: string;
+
+	// JSON Schema for configuration
+	schema: JSONSchema7;
+
+	// UI form layout
+	uischema: UISchemaElement;
+
+	// React component
+	Component: React.ComponentType<WidgetProps>;
+
+	// Message types supported
+	supportedTypes?: string[];
+
+	// Default configuration
+	defaultConfig?: Record<string, any>;
 }
 ```
 
@@ -36,20 +36,20 @@ interface WidgetDefinition {
 
 ```typescript
 interface WidgetProps {
-  // User configuration values
-  config: Record<string, any>;
-  
-  // Current data value
-  data?: any;
-  
-  // Subscribed topic
-  topic?: string;
-  
-  // Update config callback
-  onConfigChange: (config: any) => void;
-  
-  // Access button holders (optional)
-  buttonHolder?: any;
+	// User configuration values
+	config: Record<string, any>;
+
+	// Current data value
+	data?: any;
+
+	// Subscribed topic
+	topic?: string;
+
+	// Update config callback
+	onConfigChange: (config: any) => void;
+
+	// Access button holders (optional)
+	buttonHolder?: any;
 }
 ```
 
@@ -102,7 +102,7 @@ function JoystickWidget({ config, onConfigChange }: WidgetProps) {
 function FusionWidget({ config, data }: WidgetProps) {
   const topic1 = data?.topic1;
   const topic2 = data?.topic2;
-  
+
   return (
     <div>
       <Sensor1 data={topic1} />

@@ -6,12 +6,12 @@ Button holder definition and registration.
 
 ```typescript
 interface ButtonDefinition {
-  id: string;
-  label: string;
-  icon?: string;
-  tooltip?: string;
-  onClick: (widgetId: string) => void;
-  condition?: (widget: WidgetInstance) => boolean;
+	id: string;
+	label: string;
+	icon?: string;
+	tooltip?: string;
+	onClick: (widgetId: string) => void;
+	condition?: (widget: WidgetInstance) => boolean;
 }
 ```
 
@@ -19,11 +19,11 @@ interface ButtonDefinition {
 
 ```typescript
 this.addFilter(PluginsHooks.BUTTON_HOLDERS_LIST, {
-  id: "my-buttons",
-  filter: (buttons) => {
-    buttons.push(MyButton);
-    return buttons;
-  },
+	id: "my-buttons",
+	filter: (buttons) => {
+		buttons.push(MyButton);
+		return buttons;
+	},
 });
 ```
 

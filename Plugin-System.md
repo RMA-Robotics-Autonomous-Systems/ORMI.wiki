@@ -5,6 +5,7 @@ The foundation of ORMI-CORE extensibility. Plugins use a **hooks and filters** s
 ### What are Plugins?
 
 Plugins are TypeScript/JavaScript modules that extend ORMI functionality through:
+
 - **Hooks** — Inject code at specific points in the application lifecycle
 - **Filters** — Modify data as it passes through the system
 - **Registration** — Register widgets, datasources, and renderers
@@ -22,31 +23,31 @@ Plugins can hook into:
 ### Basic Plugin Structure
 
 ```typescript
-import { Plugin, PluginsHooks } from '@workspace/ormi-plugins';
+import { Plugin, PluginsHooks } from "@workspace/ormi-plugins";
 
 class MyPlugin extends Plugin {
-  constructor() {
-    super();
-    this.name = "My Plugin";
-    
-    // Register widgets
-    this.addFilter(PluginsHooks.WIDGETS_LIST, {
-      id: "my-widgets",
-      filter: (widgets) => {
-        widgets.push(MyWidgetDefinition());
-        return widgets;
-      },
-    });
-    
-    // Register datasources
-    this.addFilter(PluginsHooks.DATASOURCES_LIST, {
-      id: "my-datasources",
-      filter: (datasources) => {
-        datasources.push(MyDatasourceDefinition());
-        return datasources;
-      },
-    });
-  }
+	constructor() {
+		super();
+		this.name = "My Plugin";
+
+		// Register widgets
+		this.addFilter(PluginsHooks.WIDGETS_LIST, {
+			id: "my-widgets",
+			filter: (widgets) => {
+				widgets.push(MyWidgetDefinition());
+				return widgets;
+			},
+		});
+
+		// Register datasources
+		this.addFilter(PluginsHooks.DATASOURCES_LIST, {
+			id: "my-datasources",
+			filter: (datasources) => {
+				datasources.push(MyDatasourceDefinition());
+				return datasources;
+			},
+		});
+	}
 }
 
 export default MyPlugin;
@@ -55,6 +56,7 @@ export default MyPlugin;
 ### Plugin Manager
 
 The **PluginManager** handles:
+
 - Plugin lifecycle (initialization, destruction)
 - Hook execution (ordered, with error handling)
 - Filter application (data transformation)

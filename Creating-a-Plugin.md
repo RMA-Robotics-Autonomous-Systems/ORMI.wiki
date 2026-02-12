@@ -32,14 +32,14 @@ Create `package.json`:
 
 ```json
 {
-  "name": "ormi-my-plugin",
-  "version": "1.0.0",
-  "main": "./src/index.ts",
-  "dependencies": {
-    "@workspace/ormi-core": "*",
-    "@workspace/ormi-plugins": "*",
-    "react": "*"
-  }
+	"name": "ormi-my-plugin",
+	"version": "1.0.0",
+	"main": "./src/index.ts",
+	"dependencies": {
+		"@workspace/ormi-core": "*",
+		"@workspace/ormi-plugins": "*",
+		"react": "*"
+	}
 }
 ```
 
@@ -48,33 +48,33 @@ Create `package.json`:
 Create `src/index.ts`:
 
 ```typescript
-import { Plugin, PluginsHooks } from '@workspace/ormi-plugins';
-import { MyWidgetDefinition } from './widgets/my-widget';
-import { MyDatasourceDefinition } from './datasources/my-datasource';
+import { Plugin, PluginsHooks } from "@workspace/ormi-plugins";
+import { MyWidgetDefinition } from "./widgets/my-widget";
+import { MyDatasourceDefinition } from "./datasources/my-datasource";
 
 class MyPlugin extends Plugin {
-  constructor() {
-    super();
-    this.name = "My Plugin";
+	constructor() {
+		super();
+		this.name = "My Plugin";
 
-    // Register widget
-    this.addFilter(PluginsHooks.WIDGETS_LIST, {
-      id: "my-widgets",
-      filter: (widgets) => {
-        widgets.push(MyWidgetDefinition());
-        return widgets;
-      },
-    });
+		// Register widget
+		this.addFilter(PluginsHooks.WIDGETS_LIST, {
+			id: "my-widgets",
+			filter: (widgets) => {
+				widgets.push(MyWidgetDefinition());
+				return widgets;
+			},
+		});
 
-    // Register datasource
-    this.addFilter(PluginsHooks.DATASOURCES_LIST, {
-      id: "my-datasources",
-      filter: (datasources) => {
-        datasources.push(MyDatasourceDefinition());
-        return datasources;
-      },
-    });
-  }
+		// Register datasource
+		this.addFilter(PluginsHooks.DATASOURCES_LIST, {
+			id: "my-datasources",
+			filter: (datasources) => {
+				datasources.push(MyDatasourceDefinition());
+				return datasources;
+			},
+		});
+	}
 }
 
 export default MyPlugin;
@@ -165,49 +165,49 @@ export const MyDatasourceDefinition: DatasourceDefinition = {
 Create `src/datasources/my-datasource.worker.ts`:
 
 ```typescript
-import { createDatasourceWorker } from '@workspace/ormi-core/datasources/worker';
+import { createDatasourceWorker } from "@workspace/ormi-core/datasources/worker";
 
 createDatasourceWorker((ctx) => ({
-  async init(settings) {
-    console.log('Initializing datasource with:', settings);
-  },
+	async init(settings) {
+		console.log("Initializing datasource with:", settings);
+	},
 
-  async listTopics() {
-    return [
-      {
-        topic: '/my-topic',
-        type: 'my.CustomType',
-        size: 0
-      }
-    ];
-  },
+	async listTopics() {
+		return [
+			{
+				topic: "/my-topic",
+				type: "my.CustomType",
+				size: 0,
+			},
+		];
+	},
 
-  async subscribe(topic) {
-    // Simulate data flow
-    const interval = setInterval(() => {
-      const data = {
-        value: Math.random() * 100,
-        timestamp: Date.now()
-      };
-      
-      ctx.publish(
-        topic.topic,
-        JSON.stringify(data),
-        Date.now(),
-        'base_link'
-      );
-    }, 1000);
+	async subscribe(topic) {
+		// Simulate data flow
+		const interval = setInterval(() => {
+			const data = {
+				value: Math.random() * 100,
+				timestamp: Date.now(),
+			};
 
-    return () => clearInterval(interval);
-  },
+			ctx.publish(
+				topic.topic,
+				JSON.stringify(data),
+				Date.now(),
+				"base_link",
+			);
+		}, 1000);
 
-  async unsubscribe(topic) {
-    // Cleanup handled by subscribe return
-  },
+		return () => clearInterval(interval);
+	},
 
-  async shutdown() {
-    console.log('Shutting down datasource');
-  }
+	async unsubscribe(topic) {
+		// Cleanup handled by subscribe return
+	},
+
+	async shutdown() {
+		console.log("Shutting down datasource");
+	},
 }));
 ```
 
@@ -216,11 +216,11 @@ createDatasourceWorker((ctx) => ({
 Add your plugin to [ormi-plugins.ts](https://github.com/RMA-Robotics-Autonomous-Systems/ORMI/blob/main/apps/web/ormi-plugins.ts):
 
 ```typescript
-import MyPlugin from 'ormi-my-plugin';
+import MyPlugin from "ormi-my-plugin";
 
 const plugins = [
-  // ... existing plugins
-  new MyPlugin()
+	// ... existing plugins
+	new MyPlugin(),
 ];
 ```
 

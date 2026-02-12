@@ -138,23 +138,27 @@ git push --recurse-submodules=on-demand
 ### Troubleshooting
 
 **Port 3000 already in use:**
+
 ```bash
 lsof -i :3000
 kill -9 <PID>
 ```
 
 **Database connection failed:**
+
 ```bash
 # Check PostgreSQL is running
 psql -U ormi_user -d ormi_db -h localhost
 ```
 
 **Node modules issues:**
+
 ```bash
 bun install --force
 ```
 
 **Submodule not cloned:**
+
 ```bash
 git submodule update --init --recursive
 ```

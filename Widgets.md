@@ -5,6 +5,7 @@ Widgets are React components that visualize or interact with data. They're the p
 ### What are Widgets?
 
 Widgets display data from datasources and can:
+
 - Render visualizations (charts, 3D views, maps)
 - Accept user input (controls, parameters)
 - Update configuration dynamically
@@ -16,14 +17,14 @@ Every widget defines:
 
 ```typescript
 interface WidgetDefinition {
-  id: string;                           // Unique identifier
-  name: string;                         // Display name
-  description?: string;                 // Help text
-  schema: JSONSchema7;                  // Configuration schema
-  uischema: UISchemaElement;           // Form layout
-  Component: React.ComponentType<WidgetProps>;
-  supportedTypes?: string[];           // Message types this widget handles
-  defaultConfig?: Record<string, any>; // Default settings
+	id: string; // Unique identifier
+	name: string; // Display name
+	description?: string; // Help text
+	schema: JSONSchema7; // Configuration schema
+	uischema: UISchemaElement; // Form layout
+	Component: React.ComponentType<WidgetProps>;
+	supportedTypes?: string[]; // Message types this widget handles
+	defaultConfig?: Record<string, any>; // Default settings
 }
 ```
 
@@ -33,10 +34,10 @@ Widgets receive data and configuration:
 
 ```typescript
 interface WidgetProps {
-  config: Record<string, any>;    // User configuration
-  data?: any;                     // Current data value
-  topic?: string;                 // Subscribed topic
-  onConfigChange: (config: any) => void;  // Update config
+	config: Record<string, any>; // User configuration
+	data?: any; // Current data value
+	topic?: string; // Subscribed topic
+	onConfigChange: (config: any) => void; // Update config
 }
 ```
 
@@ -48,7 +49,7 @@ import { WidgetDefinition, WidgetProps } from '@workspace/ormi-core';
 
 function MyWidget({ config, data }: WidgetProps) {
   const value = data?.value ?? 'N/A';
-  
+
   return (
     <div style={{ padding: '16px', textAlign: 'center' }}>
       <h2>{config.title || 'Value'}</h2>
@@ -70,15 +71,15 @@ export function MyWidgetDefinition(): WidgetDefinition {
     schema: {
       type: 'object',
       properties: {
-        title: { 
+        title: {
           type: 'string',
           default: 'Value'
         },
-        showUnits: { 
+        showUnits: {
           type: 'boolean',
           default: false
         },
-        units: { 
+        units: {
           type: 'string',
           default: 'units'
         }
@@ -104,17 +105,17 @@ Widgets are typically wrapped in a provider that handles data subscription:
 
 ```typescript
 function MyWidgetProvider({ children, config }: any) {
-  const [data, setData] = React.useState(null);
+	const [data, setData] = React.useState(null);
 
-  // Subscribe to topic in effect
-  React.useEffect(() => {
-    const unsubscribe = datasource.subscribe(config.topic, (newData) => {
-      setData(newData);
-    });
-    return unsubscribe;
-  }, [config.topic]);
+	// Subscribe to topic in effect
+	React.useEffect(() => {
+		const unsubscribe = datasource.subscribe(config.topic, (newData) => {
+			setData(newData);
+		});
+		return unsubscribe;
+	}, [config.topic]);
 
-  return React.cloneElement(children, { data });
+	return React.cloneElement(children, { data });
 }
 ```
 
@@ -127,19 +128,19 @@ schema: {
   type: 'object',
   required: ['title'],
   properties: {
-    title: { 
+    title: {
       type: 'string',
       description: 'Widget title'
     },
-    min: { 
+    min: {
       type: 'number',
       description: 'Minimum value'
     },
-    max: { 
+    max: {
       type: 'number',
       description: 'Maximum value'
     },
-    color: { 
+    color: {
       type: 'string',
       enum: ['red', 'blue', 'green']
     }

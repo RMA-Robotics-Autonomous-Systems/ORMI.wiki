@@ -6,16 +6,16 @@ Custom JSON Forms renderer development.
 
 ```typescript
 interface RendererDefinition {
-  id: string;
-  name: string;
-  Component: React.ComponentType<RendererProps>;
+	id: string;
+	name: string;
+	Component: React.ComponentType<RendererProps>;
 }
 
 interface RendererProps {
-  data: any;
-  onChange: (newValue: any) => void;
-  uischema: UISchemaElement;
-  schema: JSONSchema7;
+	data: any;
+	onChange: (newValue: any) => void;
+	uischema: UISchemaElement;
+	schema: JSONSchema7;
 }
 ```
 

@@ -6,15 +6,15 @@ Message type conversion and validation.
 
 ```typescript
 class TypeRegistry {
-  static register(type: TypeDefinition): void;
-  static get(name: string): TypeDefinition | null;
-  static list(): TypeDefinition[];
+	static register(type: TypeDefinition): void;
+	static get(name: string): TypeDefinition | null;
+	static list(): TypeDefinition[];
 }
 
 interface TypeDefinition {
-  name: string;
-  schema: JSONSchema7;
-  converter?: TypeConverter;
+	name: string;
+	schema: JSONSchema7;
+	converter?: TypeConverter;
 }
 ```
 
@@ -22,9 +22,9 @@ interface TypeDefinition {
 
 ```typescript
 class RawTypeConverter {
-  static toTyped(raw: any): any;
-  static toRaw(typed: any): any;
-  static validate(data: any, type: string): boolean;
+	static toTyped(raw: any): any;
+	static toRaw(typed: any): any;
+	static validate(data: any, type: string): boolean;
 }
 ```
 

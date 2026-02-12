@@ -6,20 +6,21 @@ Dashboards are the top-level containers for organizing widgets and managing thei
 
 ```typescript
 interface Dashboard {
-  id: string;
-  name: string;
-  description?: string;
-  layout: LayoutModel;      // Flex layout configuration
-  widgets: WidgetInstance[];
-  datasources: DatasourceInstance[];
-  created: Date;
-  updated: Date;
+	id: string;
+	name: string;
+	description?: string;
+	layout: LayoutModel; // Flex layout configuration
+	widgets: WidgetInstance[];
+	datasources: DatasourceInstance[];
+	created: Date;
+	updated: Date;
 }
 ```
 
 ### Dashboard Persistence
 
 Dashboards are saved to the database and can be:
+
 - Created from templates
 - Modified through the UI
 - Shared with team members
@@ -30,8 +31,8 @@ Dashboards are saved to the database and can be:
 ```typescript
 // Create dashboard
 const dashboard = await dashboardManager.create({
-  name: 'My Dashboard',
-  layout: defaultLayout
+	name: "My Dashboard",
+	layout: defaultLayout,
 });
 
 // Load dashboard
