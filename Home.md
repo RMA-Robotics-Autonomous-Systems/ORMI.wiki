@@ -1,6 +1,6 @@
-# ORMI-CORE Developer Documentation
+# ORMI Developer Documentation
 
-Welcome to the ORMI-CORE developer documentation. This guide covers everything you need to extend the webapp through plugins, widgets, datasources, and custom renderers.
+Welcome to the ORMI developer documentation. This guide covers everything you need to extend the application through plugins, widgets, datasources, and custom renderers.
 
 ## Quick Start
 
@@ -10,7 +10,7 @@ Welcome to the ORMI-CORE developer documentation. This guide covers everything y
 
 ## Core Concepts
 
-ORMI-CORE is a modular, plugin-based framework for building real-time data visualization dashboards.
+ORMI is a modular, plugin-based framework for building real-time data visualization dashboards.
 
 ### What Can You Build?
 

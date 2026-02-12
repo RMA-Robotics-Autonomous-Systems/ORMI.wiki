@@ -1,6 +1,6 @@
 ## Plugin System
 
-The foundation of ORMI-CORE extensibility. Plugins use a **hooks and filters** system to inject functionality without modifying core code.
+The foundation of ORMI extensibility. Plugins use a hooks and filters system to inject functionality without modifying core code.
 
 ### What are Plugins?
 

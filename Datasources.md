@@ -1,6 +1,6 @@
 ## Datasources
 
-Datasources connect ORMI to external data providers. They run in Web Workers for non-blocking I/O.
+Datasources connect ORMI to external data providers. They operate in Web Workers for non-blocking input-output operations.
 
 ### What are Datasources?
 

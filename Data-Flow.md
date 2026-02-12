@@ -1,6 +1,6 @@
 ## Data Flow
 
-Understanding how data moves through ORMI-CORE is essential for building widgets and datasources.
+Understanding how data moves through ORMI is essential for building widgets and datasources.
 
 ### High-Level Architecture
 

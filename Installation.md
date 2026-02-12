@@ -1,6 +1,6 @@
-## Installation & Setup
+## Installation and Setup
 
-The easiest way to get ORMI running is using Docker Compose, which handles all dependencies including the database.
+The recommended way to get ORMI running is using Docker Compose, which handles all dependencies including the database.
 
 ### Quick Start with Docker
 

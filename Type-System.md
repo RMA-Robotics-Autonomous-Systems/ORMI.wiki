@@ -1,6 +1,6 @@
 ## Type System
 
-ORMI-CORE uses a standardized type system for data representation and conversion.
+ORMI uses a standardized type system for data representation and conversion.
 
 ### Message Format
 

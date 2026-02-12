@@ -1,6 +1,6 @@
 ## Creating Your First Plugin
 
-This guide walks you through creating a complete plugin with a widget and datasource.
+This guide provides step-by-step instructions for creating a complete plugin with a widget and datasource.
 
 ### Plugin Structure
 

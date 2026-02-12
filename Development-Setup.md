@@ -1,6 +1,6 @@
 ## Development Setup
 
-Get ORMI-CORE running locally for development.
+Set up the ORMI application for local development.
 
 ### Prerequisites
 

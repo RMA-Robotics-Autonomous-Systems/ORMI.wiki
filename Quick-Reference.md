@@ -1,6 +1,6 @@
 ## Quick Reference
 
-Common code patterns and solutions for ORMI development.
+Common code patterns and solutions for ORMI application development.
 
 ### Creating a Widget
 

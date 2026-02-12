@@ -1,6 +1,6 @@
 ## Widgets
 
-Widgets are React components that visualize or interact with data. They're the primary UI elements in ORMI dashboards.
+Widgets are React components that visualize or interact with data. They are the primary UI elements in ORMI dashboards.
 
 ### What are Widgets?
 

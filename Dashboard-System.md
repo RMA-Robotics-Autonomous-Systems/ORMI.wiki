@@ -52,4 +52,4 @@ const dashboards = await dashboardManager.list();
 
 Dashboards use a flex-based layout system for responsive widget arrangement.
 
-See [Dashboard API Reference](Dashboard-API) for detailed documentation.
+Review the [Dashboard API Reference](Dashboard-API) for complete documentation.
