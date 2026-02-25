@@ -13,15 +13,27 @@ ORMI is extended through plugins that register:
 
 ## Quick Start
 
+For full installation and environment setup, follow the repository [README](../../../../README.md).
+
+### Run ORMI
+
 ```bash
-# Scaffold a new plugin
-bun scripts/create-package.js
+# Install dependencies
+bun install
 
 # Run dev server
-bun dev
+bun run dev
 ```
 
 Visit `http://localhost:3000` to test your extensions.
+
+### Create a Plugin
+
+```bash
+bun run create
+```
+
+This runs the same scaffolder documented in `README.md`.
 
 ## Core Concepts
 
@@ -150,22 +162,6 @@ packages/
 plugins/
   ormi-*/          Plugin implementations
 ```
-
-## Constraints
-
-**DO NOT:**
-
-- Modify core package code
-- Use duplicate hook IDs
-- Block the main thread (use Workers)
-- Access private APIs
-
-**MUST:**
-
-- Use `export.ts` for definitions
-- Follow `ormi-*` naming convention
-- Return arrays from filters
-- Clean up in datasource `shutdown()`
 
 ## Help
 
