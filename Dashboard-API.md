@@ -1,37 +1,78 @@
-## Dashboard API Reference
+## Dashboard API
 
-Dashboard state management and operations.
-
-### Dashboard Interface
+### State Atoms
 
 ```typescript
-interface Dashboard {
-	id: string;
-	name: string;
-	description?: string;
-	layout: LayoutModel;
-	widgets: WidgetInstance[];
-	datasources: DatasourceInstance[];
-	created: Date;
-	updated: Date;
-	userId: string;
-}
+import {
+	widgetsAtom,
+	layoutsAtom,
+	lockedAtom,
+	datasourcesAtom,
+} from "@workspace/ormi-core/dashboard";
 
-interface WidgetInstance {
-	id: string;
-	definitionId: string;
-	config: Record<string, any>;
-	topic?: string;
-	position: LayoutNode;
-}
-
-interface DatasourceInstance {
-	id: string;
-	definitionId: string;
-	config: Record<string, any>;
-}
+// Read in components
+const widgets = useAtomValue(widgetsAtom);
+const locked = useAtomValue(lockedAtom);
 ```
 
-### Dashboard Operations
+| Atom              | Type                      | Purpose                     |
+| ----------------- | ------------------------- | --------------------------- |
+| `widgetsAtom`     | `Map<string, Widget>`     | Widget instances by box_id  |
+| `layoutsAtom`     | `Record<string, unknown>` | Layout data keyed by engine |
+| `lockedAtom`      | `boolean`                 | Dashboard lock state        |
+| `datasourcesAtom` | `Map<string, Datasource>` | Datasource instances        |
+| `hasChangedAtom`  | `boolean`                 | Unsaved changes indicator   |
 
-See [Dashboard System](Dashboard-System) documentation.
+### Actions Hook
+
+```typescript
+import { useDashboardActions } from "@workspace/ormi-core/dashboard";
+
+const { addWidget, updateWidget, removeWidget, updateLayouts } =
+	useDashboardActions();
+```
+
+| Action             | Signature                        | Purpose                    |
+| ------------------ | -------------------------------- | -------------------------- |
+| `getDefinition`    | `(widgetId) => WidgetDefinition` | Resolve widget definition  |
+| `addWidget`        | `(def, settings) => void`        | Add widget instance        |
+| `removeWidget`     | `(boxId) => void`                | Remove widget              |
+| `updateWidget`     | `(boxId, settings) => void`      | Update widget settings     |
+| `updateLayouts`    | `(layouts) => void`              | Update layout data         |
+| `addDatasource`    | `(id, settings?) => void`        | Add datasource             |
+| `removeDatasource` | `(id) => void`                   | Remove datasource          |
+| `updateDatasource` | `(settings) => void`             | Update datasource settings |
+| `toggleLock`       | `() => void`                     | Toggle lock state          |
+
+### Shell Context
+
+```typescript
+const { dashboardType, hasChanged, save } = useDashboardShell();
+const { widgetDefinitions, datasourceDefinitions, engineDefinitions } =
+	useDashboardRegistry();
+```
+
+### Persistence Contract
+
+```typescript
+<DashboardShell
+	dashboardType="FLEX"
+	onLoad={async (setState) => {
+		const state = await fetchState();
+		setState({
+			widgets: new Map(state.widgets),
+			layouts: state.layouts,
+			datasources: new Map(state.datasources),
+			locked: false,
+		});
+	}}
+	onSave={async (state) => {
+		await persistState(state);
+		return true;
+	}}
+>
+	<DashboardEngine />
+</DashboardShell>
+```
+
+See [Dashboard System](Dashboard-System) for engine registration.

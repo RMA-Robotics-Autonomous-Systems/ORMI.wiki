@@ -1,55 +1,53 @@
 ## Dashboard System
 
-Dashboards are the top-level containers for organizing widgets and managing their layout and state.
+Pluggable layout engines for widget arrangement.
 
-### Dashboard Structure
+### Layout Engine Contract
+
+Register custom layout engines via `DASHBOARD_LAYOUTS_LIST` hook:
 
 ```typescript
-interface Dashboard {
-	id: string;
-	name: string;
-	description?: string;
-	layout: LayoutModel; // Flex layout configuration
-	widgets: WidgetInstance[];
-	datasources: DatasourceInstance[];
-	created: Date;
-	updated: Date;
+interface LayoutEngineDefinition {
+	id: string; // "GRID", "FLEX", etc.
+	name: string; // Display name
+	layoutKey: string; // Key in layoutsAtom
+	Component: React.FC; // Self-contained engine
 }
 ```
 
-### Dashboard Persistence
+### Built-in Engines
 
-Dashboards are saved to the database and can be:
+| Engine | ID     | Layout Key | Description                   |
+| ------ | ------ | ---------- | ----------------------------- |
+| Grid   | `GRID` | `grid`     | react-grid-layout             |
+| Flex   | `FLEX` | `flex`     | flexlayout-react with popouts |
 
-- Created from templates
-- Modified through the UI
-- Shared with team members
-- Versioned and restored
+### State Contract
 
-### Dashboard Operations
+Engines read/write via atoms:
+
+- `widgetsAtom`: Map<string, Widget>
+- `layoutsAtom`: Record<string, unknown> (keyed by layoutKey)
+- `lockedAtom`: boolean
+- `datasourcesAtom`: Map<string, Datasource>
+
+Engines use `useDashboardActions()` to mutate state:
+
+- `addWidget(def, settings)`
+- `removeWidget(boxId)`
+- `updateWidget(boxId, settings)`
+- `updateLayouts(layouts)`
+
+### Register Custom Engine
 
 ```typescript
-// Create dashboard
-const dashboard = await dashboardManager.create({
-	name: "My Dashboard",
-	layout: defaultLayout,
+this.addFilter(PluginsHooks.DASHBOARD_LAYOUTS_LIST, {
+	id: "my-engine",
+	filter: (engines) => {
+		engines.push(myEngineDefinition);
+		return engines;
+	},
 });
-
-// Load dashboard
-const dashboard = await dashboardManager.load(dashboardId);
-
-// Save dashboard
-await dashboardManager.save(dashboard);
-
-// Delete dashboard
-await dashboardManager.delete(dashboardId);
-
-// List dashboards
-const dashboards = await dashboardManager.list();
 ```
 
-### Layout System
-
-Dashboards use a flex-based layout system for responsive widget arrangement.
-
-Review the [Dashboard API Reference](Dashboard-API) for complete documentation.
+See [Dashboard API](Dashboard-API) for atoms and actions reference.

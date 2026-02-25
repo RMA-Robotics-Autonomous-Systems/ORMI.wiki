@@ -1,6 +1,91 @@
 ## Creating a Widget
 
-Step-by-step guide for building custom widgets.
+### Boilerplate
+
+Clone from existing widgets in `plugins/ormi-std-widgets/src/widgets/`.
+
+### Definition Structure
+
+```typescript
+// widgets/my-widget.tsx
+export function MyWidgetDefinition() {
+	return {
+		id: "unique-id",
+		name: "Display Name",
+		description: "What it does",
+		titleProp: "title",  // Which property becomes widget title
+		schema: { /* JSON Schema */ },
+		uischema: { /* JSON Forms UI Schema */ },
+		data: { /* Defaults */ },
+		Component: MyWidget,
+	};
+}
+
+const MyWidget = ({ title, topic }) => {
+	// Component receives settings as props (typed)
+	return <div>{title}</div>;
+};
+```
+
+### Schema Contract
+
+```typescript
+schema: {
+	type: "object",
+	required: ["title"],
+	properties: {
+		title: { type: "string", default: "Widget" },
+		topic: { type: "string" },
+	},
+}
+```
+
+### Topic Selection
+
+Use `TopicSelect` with type filtering:
+
+```typescript
+uischema: {
+	type: "VerticalLayout",
+	elements: [
+		{ type: "TopicSelect", scope: "#/properties/topic",
+		  options: { dataRequirements: { accepts: ["Vector3", "Pose"] } } },
+	],
+}
+```
+
+### Data Subscription
+
+Subscribe in useEffect:
+
+```typescript
+const [data, setData] = useState(null);
+
+useEffect(() => {
+	const unsub = datasource.subscribe(topic, setData);
+	return unsub;
+}, [topic]);
+```
+
+### Constraints
+
+- Component receives settings as props (not `config` object)
+- No side effects in render
+- Unsubscribe in cleanup
+- Use `titleProp` for dynamic titles
+
+### Register
+
+Add to `export.ts`, then hook in plugin:
+
+```typescript
+this.addFilter(PluginsHooks.WIDGETS_LIST, {
+	id: "my-widgets",
+	filter: (w) => [...w, MyWidgetDefinition()],
+});
+```
+
+See [Widget API](Widget-API) for complete interface.
 
 ### Project Setup
 

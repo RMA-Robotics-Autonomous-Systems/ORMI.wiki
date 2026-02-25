@@ -1,78 +1,53 @@
 ## Data Flow
 
-Understanding how data moves through ORMI is essential for building widgets and datasources.
+Datasource → Worker → Host → PluginManager → Widget
 
-### High-Level Architecture
+### Architecture
 
-```
-Datasource (Worker)
-    ↓ (RPC Protocol)
-WorkerDatasourceHost
-    ↓ (Publish)
-PluginManager (Pub/Sub)
-    ↓ (Register Callbacks)
-LocalDataSourceProvider
-    ↓ (Buffer @ 30Hz)
-Widget Component
-```
+Data flows through isolated Web Workers using a typed RPC protocol:
 
-### Step-by-Step Data Flow
+1. **Worker**: Runs datasource, publishes data via `ctx.publish()`
+2. **Host**: RPC client in main thread, forwards to PluginManager
+3. **PluginManager**: Pub/sub broker, dispatches to subscribers
+4. **LocalDataSourceProvider**: Buffers updates at 30Hz per widget
+5. **Widget**: Receives data via props/hooks
 
-1. **Datasource Initialize** — Web Worker establishes connection
-2. **Topic Discovery** — Datasource lists available topics
-3. **Widget Subscribe** — Component requests data for a specific topic
-4. **RPC Message** — Main thread sends subscription request to worker
-5. **Data Publishing** — Worker publishes data via `ctx.publish()`
-6. **Buffer Management** — LocalDataSourceProvider batches updates at 30Hz
-7. **Component Update** — React component receives data and renders
+### Worker RPC Protocol
 
-### Datasource to Widget Connection
+**From Worker:**
 
-```mermaid
-graph LR
-    DS["Datasource<br/>Worker"] -->|RPC| HOST["WorkerHost<br/>Main Thread"]
-    HOST -->|publish| PM["PluginManager<br/>Pub/Sub"]
-    PM -->|callback| BUFFER["LocalDataSourceProvider<br/>Per-Widget Buffer"]
-    BUFFER -->|data| WIDGET["Widget<br/>Component"]
+```typescript
+ctx.publish(topic, data, timestamp, frameId, [transferables]);
 ```
 
-### Performance Optimization
+**From Main Thread:**
 
-- **Buffered Updates**: Updates batched at 30Hz (configurable)
-- **Zero-Copy Transfers**: Large data transferred directly (Float32Array)
+```typescript
+// Sent via WorkerDatasourceHost
+{ type: 'subscribe', topic: { topic, type, size } }
+{ type: 'unsubscribe', topic }
+{ type: 'shutdown' }
+```
+
+### Performance Contract
+
+- **30Hz Buffering**: LocalDataSourceProvider batches updates
+- **Zero-copy**: Use transferables for Float32Array/ArrayBuffer
 - **Worker Isolation**: I/O doesn't block main thread
-- **Per-Widget Buffers**: Each widget manages its own data subscription
+- **5s Timeout**: Workers must respond to shutdown in 5 seconds
 
 ### Data Types
 
-Topics use standardized message types:
-
-- Point clouds (Float32Array)
-- Transforms (6DOF poses)
-- Sensor data (temperature, pressure, etc.)
-- Complex types (custom serializable objects)
-
-See [Type System](Type-System) for details.
-
-### Worker Communication
-
-Communication uses a **typed RPC protocol**:
+Topics declare types for filtering:
 
 ```typescript
-// In worker
-ctx.publish(topic, data, timestamp, frameId, [transferableObjects]);
-
-// In main thread
-datasource.subscribe(topic, (data, timestamp) => {
-	// Handle data update
-});
+interface DatasourceTopic {
+	topic: string; // "/sensor/temperature"
+	type: string; // "sensor_msgs/Temperature"
+	size: number; // Estimated message size
+}
 ```
 
-### Error Handling
+Widgets filter topics via `dataRequirements.accepts`.
 
-- Worker crashes are isolated from main thread
-- Errors in datasources emit error events
-- Widget subscription errors are caught and logged
-- 5-second worker shutdown timeout prevents hangs
-
-See [Data Flow API](Data-Flow-API) for detailed documentation.
+See [Datasources](Datasources) for worker implementation.

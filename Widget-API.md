@@ -1,204 +1,62 @@
-## Widget API Reference
-
-Complete widget interface and patterns.
+## Widget API
 
 ### WidgetDefinition
 
 ```typescript
-interface WidgetDefinition {
-	// Unique identifier
+interface WidgetDefinition<
+	TSettings extends Record<string, unknown> = Record<string, unknown>,
+> {
 	id: string;
-
-	// Display name
 	name: string;
-
-	// Optional description
-	description?: string;
-
-	// JSON Schema for configuration
-	schema: JSONSchema7;
-
-	// UI form layout
+	description: string;
+	icon?: JSX.Element;
+	titleProp?: string;
+	schema: JsonSchema;
 	uischema: UISchemaElement;
-
-	// React component
-	Component: React.ComponentType<WidgetProps>;
-
-	// Message types supported
-	supportedTypes?: string[];
-
-	// Default configuration
-	defaultConfig?: Record<string, any>;
+	data: Partial<TSettings>;
+	Component: React.FC<TSettings>;
+	extensibilityHook?: (
+		definition: WidgetDefinition<TSettings>,
+		pluginsManager: PluginsManager,
+	) => WidgetDefinition<TSettings>;
 }
 ```
 
-### WidgetProps
+### Widget Instance Type
 
 ```typescript
-interface WidgetProps {
-	// User configuration values
-	config: Record<string, any>;
-
-	// Current data value
-	data?: any;
-
-	// Subscribed topic
-	topic?: string;
-
-	// Update config callback
-	onConfigChange: (config: any) => void;
-
-	// Access button holders (optional)
-	buttonHolder?: any;
+interface Widget<
+	TSettings extends Record<string, unknown> = Record<string, unknown>,
+> {
+	widget_id: string;
+	box_id: string;
+	title: string;
+	settings: TSettings;
 }
 ```
 
-### Hooks
-
-#### useWidgetSubscription
+### Specialized JSON Forms Elements
 
 ```typescript
-const { data, loading, error } = useWidgetSubscription(
-  topic: string,
-  datasource: Datasource
-);
-```
+interface TopicSelectElement extends Omit<ControlElement, "type"> {
+	type: "TopicSelect";
+	options?: {
+		dataRequirements?: { accepts: string[] };
+	};
+}
 
-#### useWidgetConfig
-
-```typescript
-const [config, setConfig] = useWidgetConfig(
-  defaultConfig: Record<string, any>
-);
-```
-
-### Widget Patterns
-
-#### Basic Visualization
-
-```typescript
-function ChartWidget({ config, data }: WidgetProps) {
-  const chartData = transformData(data, config);
-  return <Chart data={chartData} options={config} />;
+interface FrameSelectElement extends Omit<ControlElement, "type"> {
+	type: "FrameSelect";
+	options?: {
+		placeholder?: string;
+	};
 }
 ```
 
-#### Interactive Control
+### Contract Notes
 
-```typescript
-function JoystickWidget({ config, onConfigChange }: WidgetProps) {
-  return (
-    <Joystick
-      size={config.size}
-      onChange={(value) => onConfigChange({ ...config, value })}
-    />
-  );
-}
-```
+- Widget `Component` receives resolved settings directly, not a `config` wrapper object.
+- `data` is the initial/default settings object and may be partial.
+- `extensibilityHook` should return the final definition object.
 
-#### Multiple Topic Support
-
-```typescript
-function FusionWidget({ config, data }: WidgetProps) {
-  const topic1 = data?.topic1;
-  const topic2 = data?.topic2;
-
-  return (
-    <div>
-      <Sensor1 data={topic1} />
-      <Sensor2 data={topic2} />
-    </div>
-  );
-}
-```
-
-### Configuration Schema
-
-Define JSON Schema for widget settings:
-
-```typescript
-schema: {
-  type: 'object',
-  required: ['title'],
-  properties: {
-    title: {
-      type: 'string',
-      description: 'Widget title'
-    },
-    topic: {
-      type: 'string',
-      description: 'ROS topic to visualize'
-    },
-    refreshRate: {
-      type: 'number',
-      minimum: 1,
-      maximum: 100,
-      default: 30,
-      description: 'Update frequency (Hz)'
-    },
-    scale: {
-      type: 'number',
-      default: 1.0,
-      description: 'Display scale'
-    }
-  }
-}
-```
-
-### UI Schema
-
-Define form layout for configuration:
-
-```typescript
-uischema: {
-  type: 'VerticalLayout',
-  elements: [
-    {
-      type: 'Category',
-      label: 'Basic',
-      elements: [
-        { scope: '#/properties/title' },
-        { scope: '#/properties/topic' }
-      ]
-    },
-    {
-      type: 'Category',
-      label: 'Advanced',
-      elements: [
-        { scope: '#/properties/refreshRate' },
-        { scope: '#/properties/scale' }
-      ]
-    }
-  ]
-}
-```
-
-### Performance
-
-- Use `React.memo` for expensive renders
-- Implement `shouldComponentUpdate` for data checks
-- Lazy load large libraries
-- Unsubscribe in cleanup
-
-### Styling
-
-Widgets support Tailwind CSS:
-
-```typescript
-<div className="p-4 bg-white rounded-lg shadow">
-  <h2 className="text-lg font-bold mb-2">{config.title}</h2>
-  <p>{data?.value}</p>
-</div>
-```
-
-### Error Boundaries
-
-Wrap widgets in error boundaries:
-
-```typescript
-<ErrorBoundary fallback={<div>Widget error</div>}>
-  <MyWidget {...props} />
-</ErrorBoundary>
-```
-
-See example widgets in `plugins/ormi-std-widgets/`.
+See [Creating a Widget](Creating-a-Widget) for implementation pattern.

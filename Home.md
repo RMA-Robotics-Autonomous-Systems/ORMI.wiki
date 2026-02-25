@@ -1,130 +1,174 @@
 # ORMI Developer Documentation
 
-Welcome to the ORMI developer documentation. This guide covers everything you need to extend the application through plugins, widgets, datasources, and custom renderers.
+Extension documentation for the ORMI dashboard framework.
+
+## Extension Points
+
+ORMI is extended through plugins that register:
+
+- **Widgets** — Visualizations and controls
+- **Datasources** — Data connectors (ROS2, WebSocket, REST)
+- **Renderers** — JSON Forms renderer extensions
+- **Layout Engines** — Dashboard layout systems
 
 ## Quick Start
 
-- **[Installation & Setup](Installation)** — Get ORMI running with Docker or locally
-- **[Plugin System Overview](Plugin-System)** — Understand hooks and plugin architecture
-- **[Creating Your First Plugin](Creating-a-Plugin)** — Step-by-step guide
+```bash
+# Scaffold a new plugin
+bun scripts/create-package.js
+
+# Run dev server
+bun dev
+```
+
+Visit `http://localhost:3000` to test your extensions.
 
 ## Core Concepts
 
-ORMI is a modular, plugin-based framework for building real-time data visualization dashboards.
+### Plugin System
 
-### What Can You Build?
+Plugins register extensions via hooks:
 
-- **Custom Widgets** — Interactive data visualizations (charts, maps, 3D views)
-- **Datasources** — Connect to ROS2, WebSocket, REST APIs, and more
-- **Plugins** — Extend functionality through hooks and filters
-- **Custom Forms** — Specialized UI components for configuration
-- **Transforms** — Coordinate system conversions and TF tree management
-
-### Architecture Highlights
-
-```mermaid
-graph TB
-    subgraph "Main Thread"
-        UI[React UI Layer]
-        PM[PluginManager<br/>Hooks & Pub/Sub]
-        HOST[WorkerDatasourceHost<br/>RPC Client]
-        LDS[LocalDataSourceProvider<br/>Per-Widget Buffers]
-    end
-
-    subgraph "Web Worker Thread"
-        WORKER[Datasource Worker<br/>RPC Server]
-        CLIENT[External Client<br/>WebSocket/REST]
-    end
-
-    UI -->|subscribe| LDS
-    LDS -->|register callback| PM
-    PM -->|manage hooks| HOST
-    HOST <-->|RPC Protocol| WORKER
-    WORKER <-->|network I/O| CLIENT
-    WORKER -->|publish + transfer| HOST
-    HOST -->|doAction| PM
-    PM -->|dispatch| LDS
-    LDS -->|buffer| UI
-
-    style UI fill:#e8f5e9
-    style PM fill:#fff3e0
-    style HOST fill:#e3f2fd
-    style WORKER fill:#f3e5f5
-    style CLIENT fill:#fce4ec
-    style LDS fill:#e8f5e9
+```typescript
+this.addFilter(PluginsHooks.WIDGETS_LIST, {
+	id: "my-widgets",
+	filter: (widgets) => [...widgets, MyWidgetDefinition()],
+});
 ```
 
-**Key Features:**
+**Available Hooks:**
 
-- Worker-based datasources for non-blocking I/O
-- Type-safe RPC protocol between threads
-- Zero-copy transfers for large data (Float32Array)
-- Buffered updates at 30Hz (configurable)
+- `WIDGETS_LIST` — Register widgets
+- `DATASOURCES_LIST` — Register datasources
+- `JSON_FORMS_RENDERER` — Extend JSON Forms renderers
+- `DASHBOARD_LAYOUTS_LIST` — Register layout engines
 
-## Documentation
+[→ Plugin System](Plugin-System)
 
-### Getting Started
+### Widgets
 
-1. [Installation & Setup](Installation)
-2. [Development Environment](Development-Setup)
-3. [Quick Reference & Code Snippets](Quick-Reference)
+React components with JSON Schema configuration:
 
-### Core Concepts
+```typescript
+export function MyWidgetDefinition() {
+	return {
+		id: "my-widget",
+		name: "My Widget",
+		schema: { /* JSON Schema */ },
+		uischema: { /* UI Schema */ },
+		Component: ({ title }) => <div>{title}</div>,
+	};
+}
+```
 
-4. [Plugin System](Plugin-System)
-5. [Data Flow Architecture](Data-Flow)
-6. [Type System](Type-System)
-7. [Dashboard System](Dashboard-System)
-8. [Widgets](Widgets)
-9. [Datasources](Datasources)
-10. [Renderers](Renderers)
-11. [Transforms & Coordinate Systems](Transforms)
-12. [Templates](Templates)
-13. [Button Holders](Button-Holders)
+[→ Creating a Widget](Creating-a-Widget)
+
+### Datasources
+
+Web Worker-based data connectors:
+
+```typescript
+createDatasourceWorker((ctx) => ({
+	async init(settings) {
+		/* connect */
+	},
+	async listTopics() {
+		return [
+			/* topics */
+		];
+	},
+	async subscribe(topic) {
+		/* publish via ctx.publish() */
+	},
+	async shutdown() {
+		/* cleanup */
+	},
+}));
+```
+
+[→ Datasources](Datasources)
+
+### Dashboard System
+
+Pluggable layout engines with Jotai state:
+
+```typescript
+// Read state
+const widgets = useAtomValue(widgetsAtom);
+
+// Mutate state
+const { addWidget, updateWidget } = useDashboardActions();
+```
+
+[→ Dashboard System](Dashboard-System)
+
+## Documentation Index
+
+### Extension Guides
+
+1. [Plugin System](Plugin-System) — Hook catalog and contracts
+2. [Creating a Plugin](Creating-a-Plugin) — Scaffold and boilerplate
+3. [Creating a Widget](Creating-a-Widget) — Widget definition contract
+4. [Creating a Datasource](Creating-a-Datasource) — Worker-based datasources
+
+### System Reference
+
+5. [Dashboard System](Dashboard-System) — Layout engine contract
+6. [Data Flow](Data-Flow) — Worker RPC protocol
+7. [Widgets](Widgets) — Widget extension points
+8. [Datasources](Datasources) — Datasource lifecycle
+9. [Renderers](Renderers) — JSON Forms renderers
+10. [Transforms](Transforms) — Coordinate systems
+11. [Type System](Type-System) — Data type contracts
 
 ### API Reference
 
-- [Plugin API Reference](Plugin-API)
-- [Widget API Reference](Widget-API)
-- [Datasource API Reference](Datasource-API)
-- [Dashboard API Reference](Dashboard-API)
-- [Renderers API Reference](Renderers-API)
-- [Transforms API Reference](Transforms-API)
-- [Templates API Reference](Templates-API)
-- [Type System API Reference](Type-System-API)
-- [Button Holder API Reference](Button-Holder-API)
-
-### Guides & Examples
-
-- [Creating a Plugin](Creating-a-Plugin)
-- [Creating a Widget](Creating-a-Widget)
-- [Creating a Datasource](Creating-a-Datasource)
-- [Creating a Custom Renderer](Creating-a-Custom-Renderer)
+- [Plugin API](Plugin-API) — Plugin interface
+- [Widget API](Widget-API) — Widget interface
+- [Datasource API](Datasource-API) — Datasource interface
+- [Dashboard API](Dashboard-API) — State atoms and actions
+- [Renderers API](Renderers-API) — Renderer interface
 
 ## Technology Stack
 
-- **Turborepo** — Monorepo build orchestration
-- **TypeScript** — Type-safe development
+- **Turborepo** — Monorepo orchestration
+- **TypeScript** — Type safety
 - **React** — UI framework
+- **Jotai** — State management
 - **JSON Forms** — Configuration UIs
-- **Bun** — Package manager & runtime
+- **Bun** — Runtime and package manager
 
 ## Repository Structure
 
 ```
-apps/
-  └─ web/          Next.js application
+apps/web/          Next.js application
 packages/
-  ├─ ormi-core/    Core framework
-  ├─ ormi-plugins/ Plugin infrastructure
-  ├─ ui/           Shared UI components
-  └─ utils/        Shared utilities
+  ormi-core/       Core framework
+  ormi-plugins/    Plugin infrastructure
+  ui/              Shared UI components
+  utils/           Shared utilities
 plugins/
-  └─ ormi-*        Plugin implementations
+  ormi-*/          Plugin implementations
 ```
 
-## Help and Resources
+## Constraints
 
-- Check [Quick Reference](Quick-Reference) for common patterns and code examples
-- Review example plugins in the `plugins/` directory
-- See [Plugin System](Plugin-System) documentation for detailed technical information
+**DO NOT:**
+
+- Modify core package code
+- Use duplicate hook IDs
+- Block the main thread (use Workers)
+- Access private APIs
+
+**MUST:**
+
+- Use `export.ts` for definitions
+- Follow `ormi-*` naming convention
+- Return arrays from filters
+- Clean up in datasource `shutdown()`
+
+## Help
+
+- [Quick Reference](Quick-Reference) — Common patterns
+- Example plugins in `plugins/` directory
+- [Plugin System](Plugin-System) — Detailed hooks documentation
