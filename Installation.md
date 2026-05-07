@@ -11,16 +11,7 @@ git clone --recurse-submodules https://github.com/RMA-Robotics-Autonomous-System
 cd ORMI
 ```
 
-2. **Create `.env` file in `apps/web`:**
-
-```env
-NEXTAUTH_URL=http://localhost:3000
-NEXTAUTH_SECRET=__YOUR__SUPER__MAGNIFICIENT__SECRET__
-DATABASE_URL=postgresql://ormi_user:ormi_password@postgres:5432/ormi_db
-NEXT_PUBLIC_APP_URL=http://localhost:3000
-```
-
-3. **Start the application:**
+2. **Start the application:**
 
 ```bash
 docker-compose up -d
@@ -29,15 +20,13 @@ docker-compose up -d
 Application: `http://localhost:3000`
 PostgreSQL: `localhost:5432`
 
-4. **Stop the application:**
+> **Note:** For production, set a strong `NEXTAUTH_SECRET` in `docker-compose.yml`.
+
+3. **Stop the application:**
 
 ```bash
 docker-compose down
 ```
-
-### Local Development Setup
-
-For local development without Docker, see [Development Setup](Development-Setup).
 
 ### Cloning with Submodules
 
