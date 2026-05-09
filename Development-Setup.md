@@ -38,6 +38,7 @@ DATABASE_URL=postgresql://ormi_user:ormi_password@localhost:5432/ormi_db
 
 # Public
 NEXT_PUBLIC_APP_URL=http://localhost:3000
+NEXT_PUBLIC_ENABLE_OFFLINE_MODE=false
 ```
 
 4. **Setup database:**
