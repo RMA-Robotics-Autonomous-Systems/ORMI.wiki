@@ -1,56 +1,142 @@
 ## Creating a Datasource
 
-Step-by-step guide for building custom datasources.
+Step-by-step guide for building a custom datasource.
 
-See [Creating a Plugin](Creating-a-Plugin) for complete datasource example with worker and provider setup.
+A datasource has three parts:
 
-### Quick Start
+1. a **worker** that talks to the external system and publishes data,
+2. a **provider** — a plain lifecycle component that boots the worker via a `WorkerDatasourceHost`, and
+3. a **definition** registered on the `DATASOURCES_LIST` plugin hook.
 
-1. **Create worker** with RPC context:
+See [Creating a Plugin](Creating-a-Plugin) for the surrounding plugin wiring and [Datasource API](Datasource-API) for the full reference. The `plugins/ormi-randoms-datasources` plugin is a minimal end-to-end example.
+
+### 1. Create the worker
+
+The worker runs in a dedicated Web Worker. Define it with `createDatasourceWorker((ctx) => impl)`. `subscribe`/`unsubscribe` return `void` (not an unsubscribe function) — keep your own handle map. Publish with `ctx.publish(topic, data, time?, referenceFrameId?, transfer?)`.
 
 ```typescript
-// src/datasources/worker.ts
-import { createDatasourceWorker } from "@workspace/ormi-core";
+// my-data-source.worker.ts
+import { createDatasourceWorker } from "@workspace/ormi-core/datasources/worker";
+import type {
+	DatasourceTopic,
+	SelectedTopic,
+} from "@workspace/ormi-core/datasources";
 
-createDatasourceWorker((ctx) => ({
-	async init(settings) {
-		/* setup */
-	},
-	async listTopics() {
-		return [];
-	},
-	async subscribe(topic) {
-		ctx.publish(topic.topic, data, Date.now(), "frame");
-		return () => {};
-	},
-	async unsubscribe(topic) {},
-	async shutdown() {},
-}));
+createDatasourceWorker((ctx) => {
+	const handles = new Map<string, ReturnType<typeof setInterval>>();
+
+	return {
+		async init(settings) {
+			// one-time setup (open a connection, etc.)
+		},
+		listTopics(): DatasourceTopic[] {
+			return [];
+		},
+		async subscribe(topic: SelectedTopic) {
+			const id = setInterval(() => {
+				ctx.publish(topic.topic, Math.random(), Date.now());
+			}, 100);
+			handles.set(topic.topic, id);
+		},
+		async unsubscribe(topic: SelectedTopic) {
+			const id = handles.get(topic.topic);
+			if (id) clearInterval(id);
+			handles.delete(topic.topic);
+		},
+		async executeRemoteCall() {
+			return { callId: "noop", status: "failed" as const };
+		},
+		cancelRemoteCall: async () => false,
+		async shutdown() {
+			handles.forEach((id) => clearInterval(id));
+			handles.clear();
+		},
+	};
+});
 ```
 
-2. **Create provider**:
+### 2. Create the provider
+
+The provider is a **plain lifecycle component** that returns `null`. It instantiates a `WorkerDatasourceHost` in a `useEffect`, registers its hooks, initializes it, and disposes it on unmount. There is no `useWorkerDatasource` hook.
 
 ```typescript
-// src/datasources/index.tsx
-function MyDatasourceProvider({ children, props }) {
-  const { datasource } = useWorkerDatasource({
-    datasourceId: props.id,
-    workerScript: new URL('./worker.ts', import.meta.url)
-  });
-  return <>{children}</>;
+// my-data-source.tsx
+"use client";
+import { useEffect, useRef } from "react";
+import { usePluginsManager, PluginsHooks } from "@workspace/ormi-plugins";
+import { WorkerDatasourceHost } from "@workspace/ormi-core/datasources";
+import type { DatasourceProviderSettings } from "@workspace/ormi-core/datasources";
+
+function MyDataSourceProvider(props: DatasourceProviderSettings) {
+	const pluginsManager = usePluginsManager();
+	const hostRef = useRef<WorkerDatasourceHost | null>(null);
+
+	useEffect(() => {
+		const worker = new Worker(
+			new URL("./my-data-source.worker", import.meta.url),
+			{ type: "module", name: `datasource:${props.id}` },
+		);
+
+		const host = new WorkerDatasourceHost({
+			worker,
+			datasourceId: props.id,
+			settings: props,
+			pluginsManager,
+		});
+		hostRef.current = host;
+		host.registerHooks();
+		void host
+			.init()
+			.then(() => pluginsManager.doAction(PluginsHooks.DATASOURCE_READY, props.id));
+
+		return () => {
+			pluginsManager.doAction(PluginsHooks.DATASOURCE_DISPOSED, props.id);
+			host.dispose();
+			hostRef.current = null;
+		};
+	}, [pluginsManager, props.id]);
+
+	return null;
 }
+
+export { MyDataSourceProvider };
 ```
 
-3. **Register in plugin**:
+### 3. Define and register the datasource
+
+`DatasourceDefinition` requires `id`, `name`, `description`, `schema`, a `data` field (the default provider settings), and a `Provider`. Register it on `DATASOURCES_LIST` (note the required `priority`).
 
 ```typescript
+// export.ts
+import type { DatasourceDefinition } from "@workspace/ormi-core/datasources";
+import { MyDataSourceProvider } from "./my-data-source";
+
+export const datasourceDefinition: DatasourceDefinition = {
+	id: "my-datasource",
+	name: "My Datasource",
+	description: "Connects to a custom system",
+	schema: {
+		type: "object",
+		properties: {
+			title: { type: "string", title: "Title" },
+			enable: { type: "boolean", title: "Enable" },
+		},
+	},
+	data: { id: "", title: "My Datasource", enable: true },
+	Provider: MyDataSourceProvider,
+};
+```
+
+```typescript
+// index.ts (inside the Plugin constructor)
 this.addFilter(PluginsHooks.DATASOURCES_LIST, {
 	id: "my-datasources",
+	priority: 10,
 	filter: (datasources) => {
-		datasources.push(MyDatasourceDefinition);
+		datasources.push(datasourceDefinition);
 		return datasources;
 	},
 });
 ```
 
-See [Datasource API](Datasource-API) for complete reference.
+See [Datasource API](Datasource-API) for the complete reference.

@@ -1,262 +1,169 @@
 ## Datasources
 
-Datasources connect ORMI to external data providers. They operate in Web Workers for non-blocking input-output operations.
+Datasources connect ORMI to external data providers. They run in Web Workers for non-blocking I/O and publish data to the main thread.
 
 ### What are Datasources?
 
-Datasources provide:
+A datasource provides:
 
-- Connection management to external systems
-- Topic discovery and subscription
-- Real-time data streaming
-- Resource cleanup on shutdown
+- connection management to an external system,
+- topic discovery (`listTopics`) and per-topic subscription,
+- real-time data streaming via `ctx.publish`, and
+- resource cleanup on `shutdown`/dispose.
 
-### Worker Architecture
+### Architecture
 
-Datasources operate in dedicated Web Workers:
+Each datasource has three pieces (see [Creating a Datasource](Creating-a-Datasource) for the full walkthrough):
 
-**Benefits:**
+1. **Worker** — created with `createDatasourceWorker`, runs off the main thread.
+2. **Provider** — a plain lifecycle component that creates a `WorkerDatasourceHost`, registers its plugin hooks, and disposes it on unmount. It renders `null`.
+3. **Definition** — a `DatasourceDefinition` registered on the `DATASOURCES_LIST` hook.
 
-- Non-blocking network I/O maintains main thread responsiveness
-- Type-safe RPC communication between threads
-- Zero-copy data transfers for large arrays (Float32Array)
-- Isolated worker execution prevents crashes from affecting application stability
-- Buffered updates at 30Hz for consistent performance
+**Why workers?**
+
+- Non-blocking network I/O keeps the main thread responsive.
+- Typed RPC communication between the main thread and the worker.
+- Zero-copy transfers for large arrays (via the `transfer` argument of `ctx.publish`).
+- Isolated execution: a worker crash does not take down the app.
 
 ### Datasource Definition
 
 ```typescript
-interface DatasourceDefinition {
-	id: string; // Unique identifier
-	name: string; // Display name
-	description?: string; // Help text
-	schema: JSONSchema7; // Configuration schema
-	uischema: UISchemaElement; // Form layout
-	Provider: React.ComponentType; // React provider component
+interface DatasourceDefinition<T = DatasourceProviderSettings> {
+	id: string;
+	name: string;
+	description: string;
+	titleProp?: string;
+	schema: JsonSchema; // provider settings schema
+	uischema?: UISchemaElement;
+	data: T; // default provider settings (required)
+	Provider: FC<T>; // lifecycle component, no children
 }
 ```
 
-### Creating a Datasource
-
-**Step 1: Create the worker** (`my-datasource.worker.ts`):
+### The worker
 
 ```typescript
-import { createDatasourceWorker } from "@workspace/ormi-core";
+import { createDatasourceWorker } from "@workspace/ormi-core/datasources/worker";
+import type { DatasourceTopic, SelectedTopic } from "@workspace/ormi-core/datasources";
 
-createDatasourceWorker((ctx) => ({
-	async init(settings: MySettings) {
-		// Initialize connection
-		this.connection = await connect(settings.url);
-	},
+createDatasourceWorker((ctx) => {
+	const handles = new Map<string, () => void>();
 
-	async listTopics() {
-		// Return available topics
-		return [
-			{
-				topic: "/sensor/temperature",
-				type: "sensor_msgs/Temperature",
-				size: 0,
-			},
-			{
-				topic: "/sensor/humidity",
-				type: "sensor_msgs/RelativeHumidity",
-				size: 0,
-			},
-		];
-	},
-
-	async subscribe(topic) {
-		// Start streaming data for this topic
-		const subscription = this.connection.on(topic.topic, (data) => {
-			ctx.publish(
-				topic.topic,
-				JSON.stringify(data),
-				Date.now(),
-				"base_frame",
+	return {
+		async init(settings) {
+			// open the connection using `settings`
+		},
+		listTopics(): DatasourceTopic[] {
+			return [
+				{
+					topic: "/sensor/temperature",
+					datasource_id: "my-datasource",
+					source: { id: "my-datasource", title: "My Datasource", enable: true },
+					type: "number",
+					rawType: "sensor_msgs/Temperature",
+				},
+			];
+		},
+		async subscribe(topic: SelectedTopic) {
+			const stop = startStreaming(topic.topic, (value) =>
+				ctx.publish(topic.topic, value, Date.now()),
 			);
-		});
-
-		// Return unsubscribe function
-		return () => subscription.unsubscribe();
-	},
-
-	async unsubscribe(topic) {
-		// Cleanup handled by subscribe return
-	},
-
-	async shutdown() {
-		// Clean up resources
-		await this.connection?.close();
-	},
-}));
+			handles.set(topic.topic, stop);
+		},
+		async unsubscribe(topic: SelectedTopic) {
+			handles.get(topic.topic)?.();
+			handles.delete(topic.topic);
+		},
+		async executeRemoteCall() {
+			return { callId: "noop", status: "failed" as const };
+		},
+		cancelRemoteCall: async () => false,
+		async shutdown() {
+			handles.forEach((stop) => stop());
+			handles.clear();
+		},
+	};
+});
 ```
 
-**Step 2: Create the provider** (`my-datasource.tsx`):
+`ctx.publish(topic, data, time?, referenceFrameId?, transfer?)` is the only way to push data out. `subscribe`/`unsubscribe` return `void`, so keep your own handle map. There is no `ctx.publishError` or `ctx.onAction`.
+
+### The provider
 
 ```typescript
-import React from 'react';
-import { DatasourceDefinition, useWorkerDatasource } from '@workspace/ormi-core';
+"use client";
+import { useEffect, useRef } from "react";
+import { usePluginsManager, PluginsHooks } from "@workspace/ormi-plugins";
+import { WorkerDatasourceHost } from "@workspace/ormi-core/datasources";
+import type { DatasourceProviderSettings } from "@workspace/ormi-core/datasources";
 
-function MyDatasourceProvider({ children, props }: any) {
-  const { datasource, error } = useWorkerDatasource({
-    datasourceId: props.id,
-    workerScript: new URL('./my-datasource.worker.ts', import.meta.url),
-  });
+function MyDatasourceProvider(props: DatasourceProviderSettings) {
+	const pluginsManager = usePluginsManager();
+	const hostRef = useRef<WorkerDatasourceHost | null>(null);
 
-  if (error) {
-    return <div>Datasource error: {error.message}</div>;
-  }
+	useEffect(() => {
+		const worker = new Worker(new URL("./my-datasource.worker", import.meta.url), {
+			type: "module",
+			name: `datasource:${props.id}`,
+		});
+		const host = new WorkerDatasourceHost({
+			worker,
+			datasourceId: props.id,
+			settings: props,
+			pluginsManager,
+		});
+		hostRef.current = host;
+		host.registerHooks();
+		void host
+			.init()
+			.then(() => pluginsManager.doAction(PluginsHooks.DATASOURCE_READY, props.id));
+		return () => {
+			pluginsManager.doAction(PluginsHooks.DATASOURCE_DISPOSED, props.id);
+			host.dispose();
+			hostRef.current = null;
+		};
+	}, [pluginsManager, props.id]);
 
-  return <>{children}</>;
+	return null;
 }
-
-export const MyDatasourceDefinition: DatasourceDefinition = {
-  id: 'my-datasource',
-  name: 'My Data Source',
-  description: 'Connects to custom API',
-  schema: {
-    type: 'object',
-    required: ['url'],
-    properties: {
-      url: {
-        type: 'string',
-        description: 'API endpoint URL'
-      },
-      apiKey: {
-        type: 'string',
-        description: 'API key'
-      }
-    }
-  },
-  uischema: {
-    type: 'VerticalLayout',
-    elements: [
-      { scope: '#/properties/url' },
-      { scope: '#/properties/apiKey' }
-    ]
-  },
-  Provider: MyDatasourceProvider
-};
 ```
 
-**Step 3: Register in plugin**:
+### Registering the definition
 
 ```typescript
 this.addFilter(PluginsHooks.DATASOURCES_LIST, {
 	id: "my-datasources",
+	priority: 10,
 	filter: (datasources) => {
-		datasources.push(MyDatasourceDefinition());
+		datasources.push(myDatasourceDefinition);
 		return datasources;
 	},
 });
 ```
 
-### RPC Context API
+### Consuming data in a widget
 
-Inside the worker, `ctx` provides:
-
-```typescript
-// Publish data to subscribers
-ctx.publish(
-  topic: string,           // Topic name
-  data: any,              // Message data
-  timestamp: number,      // Unix timestamp (ms)
-  frameId: string,       // Reference frame
-  transferables?: [ArrayBuffer]  // Zero-copy data
-);
-
-// Handle action requests from main thread
-ctx.onAction(actionId, (params) => {
-  // Process action and return result
-  return result;
-});
-```
-
-### Example: ROS2 Bridge
+Widgets read buffered data with `useLocalDataSource()` inside a `LocalDataSourcesProvider` — they never hold a datasource object directly:
 
 ```typescript
-import { createDatasourceWorker } from '@workspace/ormi-core';
-import { Ros, Topic } from 'roslib';
+import {
+	LocalDataSourcesProvider,
+	useLocalDataSource,
+} from "@workspace/ormi-core/datasources";
 
-createDatasourceWorker((ctx) => {
-  let ros: Ros;
-  const subscriptions = new Map();
-
-  return {
-    async init(settings) {
-      ros = new Ros({
-        url: settings.rosUrl
-      });
-    },
-
-    async listTopics() {
-      return new Promise((resolve) => {
-        ros.getTopics((topics: any) => {
-          resolve(topics.map(topic => ({
-            topic: topic.name,
-            type: topic.type,
-            size: 0
-          })));
-        });
-      });
-    },
-
-    async subscribe(topic) {
-      const subscription = new Topic({
-        ros: ros,
-        name: topic.topic,
-        messageType: topic.type
-      });
-
-      subscription.subscribe((message: any) => {
-        ctx.publish(
-          topic.topic,
-          JSON.stringify(message),
-          Date.now(),
-          'base_link'
-        );
-      });
-
-      subscriptions.set(topic.topic, subscription);
-      return () => subscription.unsubscribe();
-    },
-
-    async unsubscribe(topic) {
-      const subscription = subscriptions.get(topic.topic);
-      if (subscription) {
-        subscription.unsubscribe();
-        subscriptions.delete(topic.topic);
-      }
-    },
-
-    async shutdown() {
-      subscriptions.forEach(sub => sub.unsubscribe());
-      ros?.close();
-    }
-  };
-}));
-```
-
-### Error Handling
-
-```typescript
-// In worker
-if (error) {
-  ctx.publishError(topic.topic, new Error('Connection failed'));
-}
-
-// In provider
-const { datasource, error } = useWorkerDatasource();
-if (error) {
-  return <ErrorBoundary error={error} />;
+function Body({ topic }) {
+	const { getSource } = useLocalDataSource();
+	const source = getSource(topic); // { data, times, referenceFrameId } | undefined
+	return <span>{String(source?.data.at(-1) ?? "—")}</span>;
 }
 ```
 
-### Performance Optimization
+### Example datasources
 
-1. **Batch Updates** — Publish at consistent intervals
-2. **Zero-Copy Transfers** — Use transferables for large arrays
-3. **Unsubscribe Unused Topics** — Datasource automatically cleans up
-4. **5-Second Shutdown** — Worker forcefully terminates after timeout
+- `plugins/ormi-randoms-datasources/` — minimal worker + provider + definition.
+- `plugins/ormi-rosbridge-suite/` — ROS 2 via rosbridge.
+- `plugins/ormi-foxglove/` — Foxglove WebSocket protocol.
+- `plugins/ormi-rest-bags/` — REST-backed data.
 
-See [Datasource API Reference](Datasource-API) for complete documentation.
+See [Datasource API Reference](Datasource-API) for the full type reference.

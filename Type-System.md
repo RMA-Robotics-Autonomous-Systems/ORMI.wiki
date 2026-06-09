@@ -1,115 +1,49 @@
 ## Type System
 
-ORMI uses a standardized type system for data representation and conversion.
+ORMI normalizes data into a small set of **webapp types**. A datasource declares, per topic, both the native type it received (`rawType`) and the webapp type the data was converted to (`type`); widgets then declare which webapp types they accept. There is no `TypeRegistry` or `RawTypeConverter` API — the system is a fixed set of types plus their JSON Schemas.
 
-### Message Format
+### Webapp types
 
-All data exchanged between workers and widgets follows a consistent format:
+The canonical list is `WebTypes`, exported from `@workspace/ormi-core/types`:
+
+```
+Vector2, Vector3, Vector4, Quaternion, Transform, Color,
+PointsCloud, Movement, IMU, number, string, boolean, Image, Pose
+```
+
+The corresponding TypeScript shapes (e.g. `Vector3`, `Quaternion`, `Transform`, `Pose`, `PoseStamped`, `Path`, `PointsCloud`, `MapGrid`, `Color`, `Movement`, `IMU`, `CoordinateConvention`) are all exported from `@workspace/ormi-core/types`.
 
 ```typescript
-interface Message {
-	topic: string; // ROS topic name
-	type: string; // Message type (e.g., geometry_msgs/Pose)
-	data: any; // Serialized message data
-	timestamp: number; // Unix timestamp (ms)
-	frameId: string; // Reference frame
-	transferables?: ArrayBuffer[]; // Zero-copy data
+import type { Vector3, Quaternion, Transform } from "@workspace/ormi-core/types";
+```
+
+### Topic typing
+
+Each `DatasourceTopic` carries both type fields:
+
+```typescript
+interface DatasourceTopic {
+	topic: string;
+	type: string; // the webapp type (one of WebTypes)
+	rawType: string; // the datasource-native type (e.g. "sensor_msgs/Imu")
+	// …
 }
 ```
 
-### Standard Type Conversions
+A datasource is responsible for converting its native message into the declared webapp `type` before publishing.
 
-ORMI handles common ROS2 message types:
+### Resolving a JSON Schema for a type
 
-- **geometry_msgs/Pose** — 6DOF position and orientation
-- **sensor_msgs/PointCloud2** — 3D point array (Float32Array)
-- **std_msgs/Float64** — Scalar values
-- **nav_msgs/Odometry** — Robot pose and velocity
-- **tf2_msgs/TFMessage** — Transform frames
-
-### Custom Types
-
-Define custom message types for your datasources:
+`getSchemaFromStringName(name)` returns the JSON Schema for a known webapp type — used when building configuration forms and checking compatibility:
 
 ```typescript
-interface MyCustomType {
-	id: string;
-	value: number;
-	confidence: number;
-}
+import { getSchemaFromStringName } from "@workspace/ormi-core/types";
 
-// In datasource worker
-ctx.publish(
-	"/my-topic",
-	JSON.stringify(myData as MyCustomType),
-	Date.now(),
-	"base_link",
-);
+const poseSchema = getSchemaFromStringName("Pose");
 ```
 
-### Type Registration
+### Widget compatibility
 
-Register custom types with the type registry for validation:
+Widgets declare the types they accept via a `TopicSelect` element's `options.dataRequirements.accepts` (see [Creating a Widget](Creating-a-Widget)) — not a `supportedTypes` field. The compatibility utilities in `@workspace/ormi-core/widgets` (e.g. `isTopicCompatible`, `analyzeTopicCompatibility`, `filterCompatibleTopics`, `getWidgetDataSources`) use the topic `type` and these requirements to decide which topics a widget can bind to.
 
-```typescript
-import { TypeRegistry } from "@workspace/ormi-core";
-
-TypeRegistry.register({
-	name: "my.CustomType",
-	schema: {
-		type: "object",
-		properties: {
-			id: { type: "string" },
-			value: { type: "number" },
-			confidence: { type: "number" },
-		},
-	},
-});
-```
-
-### Raw Type Conversion
-
-Convert between raw buffer and typed objects:
-
-```typescript
-import { RawTypeConverter } from "@workspace/ormi-core";
-
-const typed = RawTypeConverter.toTyped(rawBuffer);
-const raw = RawTypeConverter.toRaw(typedObject);
-```
-
-### Point Cloud Data
-
-Point clouds use zero-copy transfers for performance:
-
-```typescript
-const points = new Float32Array([
-	x0,
-	y0,
-	z0, // Point 1
-	x1,
-	y1,
-	z1, // Point 2
-	// ...
-]);
-
-ctx.publish(
-	"/points",
-	points,
-	Date.now(),
-	"camera_frame",
-	[points.buffer], // Transfer buffer (zero-copy)
-);
-```
-
-### Type Compatibility
-
-Widgets declare which types they support:
-
-```typescript
-interface WidgetDefinition {
-	supportedTypes?: string[]; // e.g., ['geometry_msgs/Pose', 'nav_msgs/Odometry']
-}
-```
-
-See [Type System API Reference](Type-System-API) for detailed documentation.
+See [Type System API Reference](Type-System-API).

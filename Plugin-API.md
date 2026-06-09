@@ -1,134 +1,138 @@
 ## Plugin API Reference
 
-Complete API documentation for plugin development.
+Plugins extend ORMI by registering **filters** and **actions** against named hooks. The `Plugin` base class and `PluginsHooks` enum are exported from `@workspace/ormi-plugins`.
 
-### Plugin Class
+### Plugin class
 
-```typescript
-class Plugin {
-	name: string;
-
-	// Add a hook filter
-	addFilter(
-		hook: string,
-		config: {
-			id: string;
-			filter: (data: any) => any;
-		},
-	): void;
-
-	// Remove a filter
-	removeFilter(hook: string, filterId: string): void;
-
-	// Emit an action
-	doAction(action: string, ...args: any[]): void;
-}
-```
-
-### Plugin Hooks
-
-#### WIDGETS_LIST
-
-Filter to register custom widgets.
+Subclass `Plugin` and register hooks in the constructor. Plugin metadata fields (`name`, `description`, `version`, `author`, `email`, `url`, `dependencies`) are assigned in the constructor.
 
 ```typescript
-this.addFilter(PluginsHooks.WIDGETS_LIST, {
-	id: "my-widgets",
-	filter: (widgets: WidgetDefinition[]) => {
-		widgets.push(myWidgetDefinition);
-		return widgets;
-	},
-});
-```
+import { Plugin, PluginsHooks } from "@workspace/ormi-plugins";
 
-#### DATASOURCES_LIST
-
-Filter to register custom datasources.
-
-```typescript
-this.addFilter(PluginsHooks.DATASOURCES_LIST, {
-	id: "my-datasources",
-	filter: (datasources: DatasourceDefinition[]) => {
-		datasources.push(myDatasourceDefinition);
-		return datasources;
-	},
-});
-```
-
-#### RENDERERS_LIST
-
-Filter to register custom renderers.
-
-#### TRANSFORMS_LIST
-
-Filter to register coordinate transformations.
-
-#### MAP_VISUALIZERS_LIST
-
-Filter to register map visualization components.
-
-### PluginManager
-
-```typescript
-class PluginManager {
-	// Get all registered widgets
-	getWidgets(): WidgetDefinition[];
-
-	// Get all registered datasources
-	getDatasources(): DatasourceDefinition[];
-
-	// Get all registered renderers
-	getRenderers(): RendererDefinition[];
-
-	// Load a plugin
-	loadPlugin(plugin: Plugin): void;
-
-	// Execute hook filters
-	async applyFilter(hook: string, data: any): Promise<any>;
-}
-```
-
-### Plugin Manager Events
-
-```typescript
-pluginManager.on("plugin-loaded", (plugin) => {
-	console.log("Loaded:", plugin.name);
-});
-
-pluginManager.on("filter-applied", (hook, result) => {
-	console.log("Applied:", hook);
-});
-```
-
-### Plugin Lifecycle
-
-1. **Construction** — Create plugin instance
-2. **Registration** — Add filters and hooks
-3. **Loading** — PluginManager loads plugin
-4. **Initialization** — Plugin ready to use
-5. **Unloading** — Plugin cleanup
-
-### Error Handling
-
-```typescript
-try {
-	await pluginManager.applyFilter(hook, data);
-} catch (error) {
-	console.error("Plugin error:", error);
-}
-```
-
-### Plugin Composition
-
-Plugins can load other plugins:
-
-```typescript
-class CompositePlugin extends Plugin {
+export default class MyPlugin extends Plugin {
 	constructor() {
 		super();
-		this.plugins = [new WidgetPlugin(), new DatasourcePlugin()];
+		this.name = "My Plugin";
+		this.description = "Adds widgets";
+		this.version = "1.0.0";
+
+		this.addFilter(PluginsHooks.WIDGETS_LIST, {
+			id: "my-widgets",
+			priority: 10,
+			filter: (widgets) => {
+				widgets.push(myWidgetDefinition);
+				return widgets;
+			},
+		});
 	}
 }
 ```
 
-See full source in `packages/ormi-plugins/`.
+The base class exposes only registration and getters:
+
+```typescript
+class Plugin {
+	addFilter(hook: string | PluginsHooks, filter: PluginFilter): void;
+	addAction(hook: string | PluginsHooks, action: PluginAction): void;
+	protected initialize(): void; // override instead of constructor if preferred
+	getName(): string;
+	getDescription(): string;
+	getVersion(): string;
+	getAuthor(): string;
+	getEmail(): string;
+	getUrl(): string;
+	getDependencies(): string[];
+}
+```
+
+> `removeFilter`, `removeAction`, and `applyFilter` live on `PluginsManager`, not on `Plugin`.
+
+### PluginFilter and PluginAction
+
+Both require an `id` and a `priority` (lower priority runs first). Filters transform a value and return it; actions are fire-and-forget side effects.
+
+```typescript
+interface PluginFilter {
+	id: string;
+	priority: number; // required
+	filter: (...args: any) => any;
+}
+
+interface PluginAction {
+	id: string;
+	priority: number; // required
+	action: (...args: any) => void;
+}
+```
+
+### PluginsHooks
+
+The complete set of hooks (from `packages/ormi-plugins/src/plugins/plugins-types.ts`):
+
+| Hook | Kind | Purpose |
+| --- | --- | --- |
+| `WIDGETS_LIST` | filter | Register widget definitions |
+| `WIDGET_LIST_WITH_DATASOURCE` | filter | Widgets gated by an available datasource |
+| `DATASOURCES_LIST` | filter | Register datasource definitions |
+| `AVAILABLE_DATASOURCES` | filter | Currently available datasources |
+| `AVAILABLE_TOPICS` | filter | All topics offered by datasources |
+| `JSON_FORMS_RENDERER` | filter | Register JSON Forms `{ tester, renderer }` entries |
+| `DASHBOARD_LAYOUTS_LIST` | filter | Register layout-engine definitions |
+| `MAP_LOCAL_VISUALIZERS` | filter | Register local map visualizers |
+| `TRANSFORM_TREE` | filter | Contribute to the TF transform tree |
+| `AVAILABLE_REMOTE_CALLS` | filter | All remote calls across datasources |
+| `REMOTE_CALL_DEFINITION` | filter | Schema for one remote call |
+| `PAGES_LIST` | filter | Register full-page `PageDefinition`s |
+| `PLUGIN_PROVIDER_BEFORE_CHILDREN` | filter | Inject providers before app children |
+| `PLUGIN_PROVIDER_AFTER_CHILDREN` | filter | Inject providers after app children |
+| `DATASOURCE_READY` | action | Emitted when a datasource finishes init |
+| `DATASOURCE_DISPOSED` | action | Emitted when a datasource is disposed |
+
+There is no `RENDERERS_LIST`, `TRANSFORMS_LIST`, or `MAP_VISUALIZERS_LIST` hook — use `JSON_FORMS_RENDERER`, `TRANSFORM_TREE`, and `MAP_LOCAL_VISUALIZERS` respectively.
+
+### Registering an action
+
+```typescript
+this.addAction(PluginsHooks.DATASOURCE_READY, {
+	id: "my-on-ready",
+	priority: 10,
+	action: (datasourceId: string) => {
+		console.log("datasource ready:", datasourceId);
+	},
+});
+```
+
+### PluginsManager
+
+The manager owns the merged hook registry across all plugins. Application/host code (not individual plugins) uses it. Its API:
+
+```typescript
+class PluginsManager {
+	applyFilter<T>(hook: string | PluginsHooks, ...args: any): T;
+	applyFilterAsync<T>(hook: string | PluginsHooks, ...args: any): Promise<T>;
+	addFilter(hook: string | PluginsHooks, filter: PluginFilter): void;
+	removeFilter(pluginFilterId: string): void;
+	doAction(hook: string | PluginsHooks, ...args: any): void;
+	addAction(hook: string | PluginsHooks, action: PluginAction): void;
+	removeAction(pluginActionId: string): void;
+	WaitForActionToExist(actionName: string | PluginsHooks /* , … */): Promise<boolean>;
+	WaitAndDoAction(/* … */): Promise<void>;
+	getPlugins(): Map<string | PluginsHooks, Plugin>;
+}
+```
+
+Access it from a component with `usePluginsManager()` (from `@workspace/ormi-plugins`):
+
+```typescript
+import { usePluginsManager, PluginsHooks } from "@workspace/ormi-plugins";
+
+const pluginsManager = usePluginsManager();
+const widgets = pluginsManager.applyFilter<WidgetDefinition[]>(
+	PluginsHooks.WIDGETS_LIST,
+	[],
+);
+```
+
+`applyFilter` runs every registered filter for the hook in priority order, threading the value through each. There is no event emitter and no `getWidgets`/`getDatasources`/`loadPlugin` methods.
+
+See the full source in `packages/ormi-plugins/` and a real registration in `plugins/ormi-std-widgets/src/index.ts`.

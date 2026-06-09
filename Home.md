@@ -29,11 +29,7 @@ Visit `http://localhost:3000` to test your extensions.
 
 ### Create a Plugin
 
-```bash
-bun run create
-```
-
-This runs the same scaffolder documented in `README.md`.
+Copy an existing plugin under `plugins/` (e.g. `ormi-std-widgets`) and rename it — see [Creating a Plugin](Creating-a-Plugin). (The `bun run create` scaffolder is currently non-functional.)
 
 ## Core Concepts
 

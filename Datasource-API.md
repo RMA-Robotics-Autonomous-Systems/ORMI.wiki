@@ -1,195 +1,183 @@
 ## Datasource API Reference
 
-Complete datasource interface and patterns.
+Complete datasource interfaces and patterns. All types are exported from `@workspace/ormi-core/datasources`; the worker factory is exported from `@workspace/ormi-core/datasources/worker`.
 
 ### DatasourceDefinition
 
 ```typescript
-interface DatasourceDefinition {
-	// Unique identifier
+interface DatasourceDefinition<T = DatasourceProviderSettings> {
 	id: string;
-
-	// Display name
 	name: string;
-
-	// Optional description
-	description?: string;
-
-	// JSON Schema for settings
-	schema: JSONSchema7;
-
-	// UI form layout
-	uischema: UISchemaElement;
-
-	// React provider component
-	Provider: React.ComponentType<DatasourceProviderProps>;
+	description: string;
+	titleProp?: string;
+	schema: JsonSchema; // JSON Schema for provider settings
+	uischema?: UISchemaElement; // optional JSON Forms layout
+	data: T; // default provider settings (required)
+	Provider: FC<T>; // lifecycle component, no children
 }
 ```
 
-### DatasourceProviderProps
+### DatasourceProviderSettings
+
+Every provider receives its settings as props. The base shape is:
 
 ```typescript
-interface DatasourceProviderProps {
-	// Datasource configuration
-	props: {
-		id: string;
-		[key: string]: any;
-	};
-
-	// Child components
-	children: React.ReactNode;
+interface DatasourceProviderSettings {
+	id: string;
+	title: string;
+	enable: boolean;
 }
 ```
 
-### Worker API
+Extend it with your own fields (declared in the definition `schema`) and pass that extended type as the generic `T`.
 
-Inside the worker, use the RPC context:
+### Datasource (instance)
+
+The configured instance stored in a dashboard:
 
 ```typescript
-createDatasourceWorker((ctx) => ({
-  // Initialize connection
-  async init(settings: T): Promise<void>;
-
-  // List available topics
-  async listTopics(): Promise<Topic[]>;
-
-  // Subscribe to topic
-  async subscribe(topic: Topic): Promise<() => void>;
-
-  // Unsubscribe from topic
-  async unsubscribe(topic: Topic): Promise<void>;
-
-  // Shutdown and cleanup
-  async shutdown(): Promise<void>;
-}))
+interface Datasource {
+	datasource_id: string; // points to the DatasourceDefinition id
+	title: string;
+	settings: DatasourceProviderSettings;
+}
 ```
 
-### RPC Context
-
-Available in worker via `ctx` parameter:
+### DatasourceTopic / SelectedTopic
 
 ```typescript
-// Publish data to main thread
-ctx.publish(
-  topic: string,
-  data: any,
-  timestamp: number,
-  frameId: string,
-  transferables?: ArrayBuffer[]
-): void;
-
-// Publish error
-ctx.publishError(topic: string, error: Error): void;
-
-// Handle action from main thread
-ctx.onAction(
-  actionId: string,
-  handler: (params: any) => any
-): void;
-```
-
-### Topic Interface
-
-```typescript
-interface Topic {
-	// Full topic name (e.g., '/sensor/temperature')
+interface DatasourceTopic {
 	topic: string;
+	datasource_id: string;
+	source: DatasourceProviderSettings;
+	type: string; // the data's type inside the webapp
+	rawType: string; // the data's native type in the datasource
+	bufferSize?: number;
+}
 
-	// Message type (e.g., 'sensor_msgs/Temperature')
-	type: string;
-
-	// Approximate message size in bytes
-	size: number;
+// A topic chosen in a widget's configuration; adds the property path.
+interface SelectedTopic extends DatasourceTopic {
+	property: string;
 }
 ```
 
-### Provider Implementation
+### Worker implementation
+
+Define worker logic with `createDatasourceWorker((ctx) => impl)`. The implementation contract:
 
 ```typescript
-function MyDatasourceProvider({ props, children }: ProviderProps) {
-  const { datasource, loading, error } = useWorkerDatasource({
-    datasourceId: props.id,
-    workerScript: new URL('./worker.ts', import.meta.url),
-    settings: props
-  });
-
-  if (loading) return <div>Initializing...</div>;
-  if (error) return <div>Error: {error.message}</div>;
-
-  return (
-    <DatasourceContext.Provider value={datasource}>
-      {children}
-    </DatasourceContext.Provider>
-  );
+interface DatasourceWorkerImplementation<Settings = DatasourceProviderSettings> {
+	init: (settings: Settings) => void | Promise<void>;
+	listTopics: () => DatasourceTopic[] | Promise<DatasourceTopic[]>;
+	subscribe: (topic: SelectedTopic) => void | Promise<void>;
+	unsubscribe: (topic: SelectedTopic, ignoreCount?: boolean) => void | Promise<void>;
+	executeRemoteCall: (
+		definition: RemoteCallDefinition,
+		request: unknown,
+		options?: RemoteCallOptions,
+	) => RemoteCallHandleWire | Promise<RemoteCallHandleWire>;
+	cancelRemoteCall: (callId: string) => boolean | Promise<boolean>;
+	shutdown: () => void | Promise<void>;
 }
 ```
 
-### Subscription Management
+Note: `subscribe` and `unsubscribe` return `void` — they do **not** return an unsubscribe function. Track your own handles and clean them up in `unsubscribe`/`shutdown`.
+
+### Worker context (`ctx`)
+
+The context passed to your factory exposes exactly these methods:
 
 ```typescript
-// Subscribe to all topics
-datasource.subscribeToAll((data, timestamp) => {
-	// Handle any data
-});
-
-// Subscribe to specific topic
-const unsubscribe = datasource.subscribe("/sensor/temp", (data, timestamp) => {
-	// Handle topic data
-});
-
-// Unsubscribe
-unsubscribe();
-```
-
-### Error Handling
-
-```typescript
-datasource.on("error", (error, topic) => {
-	console.error(`Error on ${topic}:`, error);
-});
-
-datasource.on("warning", (message, topic) => {
-	console.warn(`Warning on ${topic}:`, message);
-});
-```
-
-### Transferable Objects
-
-For zero-copy transfers of large buffers:
-
-```typescript
-const buffer = new Float32Array(1000000);
-ctx.publish(
-	"/points",
-	buffer,
-	Date.now(),
-	"frame",
-	[buffer.buffer], // Transfer ownership
-);
-```
-
-### Shutdown & Cleanup
-
-Workers automatically clean up after 5 seconds:
-
-```typescript
-async shutdown() {
-  // Clean up connections
-  await this.client?.close();
-
-  // Cancel timers
-  clearInterval(this.updateTimer);
-
-  // Release resources
-  this.buffer = null;
+interface DatasourceWorkerContext {
+	publish: (
+		topic: string,
+		data: unknown,
+		time?: number, // defaults to Date.now()
+		referenceFrameId?: string,
+		transfer?: Transferable[],
+	) => void;
+	setRemoteCalls: (calls: RemoteCallDefinition[]) => void;
+	emitRemoteCallStatus: (callId: string, status: RemoteCallStatus) => void;
+	emitRemoteCallFeedback: (callId: string, feedback: unknown) => void;
+	emitRemoteCallResult: (callId: string, result: RemoteCallResult) => void;
 }
 ```
 
-### Performance
+There is no `ctx.publishError` and no `ctx.onAction`.
 
-- Batch publish calls for efficiency
-- Use transferables for large data
-- Implement proper error handling
-- Clean up subscriptions on error
+### Provider implementation
 
-See example datasources in `plugins/ormi-rosbridge-suite/`.
+The provider boots the worker with a `WorkerDatasourceHost` and renders nothing:
+
+```typescript
+"use client";
+import { useEffect, useRef } from "react";
+import { usePluginsManager } from "@workspace/ormi-plugins";
+import { WorkerDatasourceHost } from "@workspace/ormi-core/datasources";
+import type { DatasourceProviderSettings } from "@workspace/ormi-core/datasources";
+
+function MyProvider(props: DatasourceProviderSettings) {
+	const pluginsManager = usePluginsManager();
+	const hostRef = useRef<WorkerDatasourceHost | null>(null);
+
+	useEffect(() => {
+		const worker = new Worker(new URL("./worker", import.meta.url), {
+			type: "module",
+			name: `datasource:${props.id}`,
+		});
+		const host = new WorkerDatasourceHost({
+			worker,
+			datasourceId: props.id,
+			settings: props,
+			pluginsManager,
+		});
+		hostRef.current = host;
+		host.registerHooks();
+		void host.init();
+		return () => {
+			host.dispose();
+			hostRef.current = null;
+		};
+	}, [pluginsManager, props.id]);
+
+	return null;
+}
+```
+
+### Consuming data (widget side)
+
+Widgets do not call any `datasource.subscribe`/`.on(...)` API. Inside a `LocalDataSourcesProvider`, read buffered data with `useLocalDataSource()`:
+
+```typescript
+import {
+	LocalDataSourcesProvider,
+	useLocalDataSource,
+} from "@workspace/ormi-core/datasources";
+
+// returns { sources, getSource, getSourceId, version }
+const { getSource } = useLocalDataSource();
+const source = getSource(selectedTopic);
+// source: { data: unknown[]; times: number[]; referenceFrameId: string }
+```
+
+### Zero-copy transfers
+
+Pass a `transfer` array (the 5th argument) to move large buffers without copying:
+
+```typescript
+const buffer = new Float32Array(1_000_000);
+ctx.publish("/points", { points: buffer }, Date.now(), undefined, [buffer.buffer]);
+```
+
+### Filtering topics
+
+`DatasourceTopicFilter` (also from `@workspace/ormi-core/datasources`) matches topics with optional regexes on `name`, `type`, `rawType`, and `source_id`:
+
+```typescript
+import { DatasourceTopicFilter } from "@workspace/ormi-core/datasources";
+
+const filter = new DatasourceTopicFilter({ type: /^number$/ });
+const matches = topics.filter((t) => filter.filter(t));
+```
+
+See real datasources under `plugins/ormi-randoms-datasources/`, `plugins/ormi-rosbridge-suite/`, and `plugins/ormi-rest-bags/`.

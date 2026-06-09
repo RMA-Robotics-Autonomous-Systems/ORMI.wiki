@@ -1,14 +1,10 @@
 ## Creating a Plugin
 
-### Quick Start (CLI)
+### Quick Start
 
-```bash
-bun scripts/create-package.js
-# Select: Plugin
-# Enter: ormi-my-plugin
-```
+The fastest way to start is to **copy an existing plugin** under `plugins/` (e.g. `plugins/ormi-randoms-datasources` or `plugins/ormi-std-widgets`), rename the package, and adjust its `export.ts`/`index.ts`.
 
-This scaffolds the package structure and workspace wiring.
+> The `bun run create` scaffolder is currently non-functional (it points at a `scripts/create-package.js` that is not in the repo), so copy-and-rename is the supported path for now.
 
 ### Required Structure
 

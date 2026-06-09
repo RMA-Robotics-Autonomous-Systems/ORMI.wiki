@@ -1,74 +1,49 @@
 ## Renderers
 
-Renderers are custom JSON Forms components for specialized input controls in widget configuration.
+Renderers are **JSON Forms** components used to draw widget and datasource configuration controls. ORMI does not define its own renderer type — a renderer is a standard JSON Forms `JsonFormsRendererRegistryEntry`: a `{ tester, renderer }` pair where the `tester` decides (by rank) whether the `renderer` component handles a given control.
 
-### What are Renderers?
+### How renderers are selected
 
-Renderers extend JSON Forms to provide domain-specific UI components:
+Each form composes several renderer sets and lets JSON Forms pick the highest-ranked match per control. ORMI forms combine, in order:
 
-- Topic selection with validation
-- Complex configuration interfaces
-- Custom data type editors
-- Map pickers
-- Color selectors
+1. `materialRenderers` / `shadcnRenderer` (the base controls, from `@workspace/ormi-jsonforms`),
+2. `coreRenderer` (ORMI's built-in controls, from `@workspace/ormi-core/renderers`), and
+3. anything plugins add through the `JSON_FORMS_RENDERER` hook.
 
-### Creating a Custom Renderer
+The built-in core renderers are the topic and frame pickers:
 
 ```typescript
-import { RendererDefinition } from '@workspace/ormi-core';
-
-export const TopicSelectorRenderer: RendererDefinition = {
-  id: 'topic-selector',
-  name: 'Topic Selector',
-  uischema: {
-    type: 'Control',
-    scope: '#/properties/topic',
-    options: {
-      renderer: 'topic-selector'
-    }
-  },
-  Component: ({ data, onChange, datasources }) => {
-    return (
-      <select value={data} onChange={(e) => onChange(e.target.value)}>
-        <option>Select topic...</option>
-        {/* List available topics from datasources */}
-      </select>
-    );
-  }
-};
+// @workspace/ormi-core/renderers
+export const coreRenderer: JsonFormsRendererRegistryEntry[] = [
+	{ tester: topicSelectTester, renderer: TopicSelectRenderer },
+	{ tester: frameSelectTester, renderer: FrameSelectRenderer },
+];
 ```
 
-### Registering Renderers
+### Adding a custom renderer
 
-Register renderers in your plugin:
-
-```typescript
-this.addFilter(PluginsHooks.RENDERERS_LIST, {
-	id: "my-renderers",
-	filter: (renderers) => {
-		renderers.push(TopicSelectorRenderer);
-		return renderers;
-	},
-});
-```
-
-### Using Renderers in Widgets
-
-Specify a renderer in the UI schema:
+A plugin registers extra `{ tester, renderer }` entries on the `JSON_FORMS_RENDERER` hook. Selection is by the tester's rank — there is no `options.renderer` string id and no `RENDERERS_LIST` hook.
 
 ```typescript
-uischema: {
-  type: 'VerticalLayout',
-  elements: [
-    {
-      type: 'Control',
-      scope: '#/properties/topic',
-      options: {
-        renderer: 'topic-selector'
-      }
-    }
-  ]
+import { Plugin, PluginsHooks } from "@workspace/ormi-plugins";
+import type { JsonFormsRendererRegistryEntry } from "@jsonforms/core";
+import MyRenderer, { myTester } from "./my-renderer";
+
+export default class MyPlugin extends Plugin {
+	constructor() {
+		super();
+		this.name = "My Plugin";
+
+		this.addFilter(PluginsHooks.JSON_FORMS_RENDERER, {
+			id: "my-renderer",
+			priority: 10,
+			filter: (renderers: JsonFormsRendererRegistryEntry[]) => {
+				renderers.push({ tester: myTester, renderer: MyRenderer });
+				return renderers;
+			},
+		});
+	}
 }
 ```
 
-See [Renderers API Reference](Renderers-API) for complete documentation.
+See [Creating a Custom Renderer](Creating-a-Custom-Renderer) for the component and tester, and [Renderers API](Renderers-API) for the reference. A real example lives in `plugins/ormi-foxglove/` (`url-with-button-renderer.tsx`).

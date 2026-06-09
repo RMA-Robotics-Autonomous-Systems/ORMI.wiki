@@ -1,212 +1,140 @@
 ## Creating a Widget
 
-### Boilerplate
+A widget is a `WidgetDefinition` registered on the `WIDGETS_LIST` plugin hook. Its `Component` is a `React.FC<TSettings>` that receives the **resolved settings object directly** as props — there is no `WidgetProps` type and no `{ config, data }` wrapper.
 
-Clone from existing widgets in `plugins/ormi-std-widgets/src/widgets/`.
+Clone an existing widget under `plugins/ormi-std-widgets/src/widgets/` to get started, and see [Widget API](Widget-API) for the full interface.
 
-### Definition Structure
+### 1. Write the component
+
+The component is typed by its settings. Each property in the definition `schema` becomes a prop.
 
 ```typescript
-// widgets/my-widget.tsx
-export function MyWidgetDefinition() {
-	return {
-		id: "unique-id",
-		name: "Display Name",
-		description: "What it does",
-		titleProp: "title",  // Which property becomes widget title
-		schema: { /* JSON Schema */ },
-		uischema: { /* JSON Forms UI Schema */ },
-		data: { /* Defaults */ },
-		Component: MyWidget,
-	};
+import { WidgetDefinition } from "@workspace/ormi-core/widgets";
+
+interface MyWidgetSettings extends Record<string, unknown> {
+	title: string;
+	unit: string;
 }
 
-const MyWidget = ({ title, topic }) => {
-	// Component receives settings as props (typed)
-	return <div>{title}</div>;
-};
-```
-
-### Schema Contract
-
-```typescript
-schema: {
-	type: "object",
-	required: ["title"],
-	properties: {
-		title: { type: "string", default: "Widget" },
-		topic: { type: "string" },
-	},
+function MyWidget(props: MyWidgetSettings) {
+	return (
+		<div className="p-4">
+			<h3 className="text-lg font-bold">{props.title}</h3>
+			<p className="text-gray-600">— {props.unit}</p>
+		</div>
+	);
 }
 ```
 
-### Topic Selection
-
-Use `TopicSelect` with type filtering:
-
-```typescript
-uischema: {
-	type: "VerticalLayout",
-	elements: [
-		{ type: "TopicSelect", scope: "#/properties/topic",
-		  options: { dataRequirements: { accepts: ["Vector3", "Pose"] } } },
-	],
-}
-```
-
-### Data Subscription
-
-Subscribe in useEffect:
-
-```typescript
-const [data, setData] = useState(null);
-
-useEffect(() => {
-	const unsub = datasource.subscribe(topic, setData);
-	return unsub;
-}, [topic]);
-```
-
-### Constraints
-
-- Component receives settings as props (not `config` object)
-- No side effects in render
-- Unsubscribe in cleanup
-- Use `titleProp` for dynamic titles
-
-### Register
-
-Add to `export.ts`, then hook in plugin:
-
-```typescript
-this.addFilter(PluginsHooks.WIDGETS_LIST, {
-	id: "my-widgets",
-	filter: (w) => [...w, MyWidgetDefinition()],
-});
-```
-
-See [Widget API](Widget-API) for complete interface.
-
-### Project Setup
-
-1. Create component file:
-
-```typescript
-// src/widgets/my-widget.tsx
-import React from "react";
-import { WidgetDefinition, WidgetProps } from "@workspace/ormi-core";
-```
-
-2. Create widget component:
-
-```typescript
-function MyWidget({ config, data }: WidgetProps) {
-  return (
-    <div className="p-4">
-      <h3 className="text-lg font-bold">{config.title}</h3>
-      <p className="text-gray-600">{data?.value ?? 'No data'}</p>
-    </div>
-  );
-}
-```
-
-### Define Configuration
-
-Create schema and UI:
+### 2. Describe the settings (schema + uischema)
 
 ```typescript
 const schema = {
 	type: "object",
 	required: ["title"],
 	properties: {
-		title: {
-			type: "string",
-			description: "Widget title",
-		},
-		unit: {
-			type: "string",
-			default: "units",
-		},
+		title: { type: "string", title: "Title", default: "My Widget" },
+		unit: { type: "string", title: "Unit", default: "units" },
 	},
 };
 
 const uischema = {
 	type: "VerticalLayout",
-	elements: [{ scope: "#/properties/title" }, { scope: "#/properties/unit" }],
+	elements: [
+		{ type: "Control", scope: "#/properties/title" },
+		{ type: "Control", scope: "#/properties/unit" },
+	],
 };
 ```
 
-### Export Definition
+### 3. Gate on a datasource type with `TopicSelect`
+
+A widget declares the data types it accepts via a `TopicSelect` element with `options.dataRequirements.accepts`. There is no `supportedTypes` field. This both renders a topic picker and lets the dashboard gate the widget to compatible datasources.
 
 ```typescript
-export function MyWidgetDefinition(): WidgetDefinition {
+const uischema = {
+	type: "VerticalLayout",
+	elements: [
+		{ type: "Control", scope: "#/properties/title" },
+		{
+			type: "TopicSelect",
+			scope: "#/properties/topic",
+			options: { dataRequirements: { accepts: ["number", "Movement"] } },
+		},
+	],
+};
+```
+
+### 4. Consume data with `useLocalDataSource`
+
+Widgets do not subscribe to a datasource object. Wrap the body in a `LocalDataSourcesProvider` (passing the selected topics) and read buffered data with `useLocalDataSource()`.
+
+```typescript
+import {
+	SelectedTopic,
+	LocalDataSourcesProvider,
+	useLocalDataSource,
+} from "@workspace/ormi-core/datasources";
+
+interface ValueSettings extends Record<string, unknown> {
+	title: string;
+	topic: SelectedTopic;
+}
+
+function ValueBody(props: ValueSettings) {
+	const { getSource } = useLocalDataSource();
+	const source = getSource(props.topic);
+	// source: { data: unknown[]; times: number[]; referenceFrameId: string }
+	const latest = source?.data.at(-1);
+	return <div>{String(latest ?? "No data")}</div>;
+}
+```
+
+### 5. Export the definition
+
+`data` holds the default/initial settings (`Partial<TSettings>`); the resolved settings are passed to `Component` at runtime.
+
+```typescript
+export function ValueWidgetDefinition(): WidgetDefinition<ValueSettings> {
 	return {
-		id: "my-widget",
-		name: "My Widget",
-		description: "A custom widget",
+		id: "value-widget",
+		name: "Value Widget",
+		description: "Shows the latest value of a topic",
+		titleProp: "title", // which property becomes the widget title
 		schema,
 		uischema,
-		Component: MyWidget,
-		supportedTypes: ["std_msgs/Float64"],
+		data: { title: "Value" },
+		Component: (settings: ValueSettings) =>
+			settings.topic ? (
+				<LocalDataSourcesProvider SelectedTopics={[settings.topic]} buffersSize={1}>
+					<ValueBody {...settings} />
+				</LocalDataSourcesProvider>
+			) : (
+				<div className="p-4 text-gray-500">Select a topic.</div>
+			),
 	};
 }
 ```
 
-### Register in Plugin
+### 6. Register in the plugin
+
+Add the definition via the `WIDGETS_LIST` hook (note the required `priority`):
 
 ```typescript
-class MyPlugin extends Plugin {
-	constructor() {
-		super();
-		this.name = "My Widgets";
-
-		this.addFilter(PluginsHooks.WIDGETS_LIST, {
-			id: "my-widgets",
-			filter: (widgets) => {
-				widgets.push(MyWidgetDefinition());
-				return widgets;
-			},
-		});
-	}
-}
+this.addFilter(PluginsHooks.WIDGETS_LIST, {
+	id: "my-widgets",
+	priority: 10,
+	filter: (widgets) => {
+		widgets.push(ValueWidgetDefinition());
+		return widgets;
+	},
+});
 ```
 
-### Advanced: Add Styling
+### Constraints
 
-Use Tailwind CSS:
+- `Component` receives the resolved settings as props — never a `config`/`data` wrapper.
+- No side effects in render; read data through `useLocalDataSource()`.
+- Use `titleProp` to drive the instance title from a settings field.
 
-```typescript
-function MyWidget({ config, data }: WidgetProps) {
-  return (
-    <div className={`
-      p-4
-      bg-white
-      rounded-lg
-      shadow-md
-      border-l-4
-      ${config.borderColor || 'border-blue-500'}
-    `}>
-      <h3 className="text-lg font-bold mb-2">{config.title}</h3>
-      <p className="text-2xl font-mono">{data?.value}</p>
-    </div>
-  );
-}
-```
-
-### Advanced: Handle Errors
-
-```typescript
-function MyWidget({ config, data }: WidgetProps) {
-  if (!data) {
-    return <div className="p-4 text-gray-500">No data available</div>;
-  }
-
-  if (data.error) {
-    return <div className="p-4 text-red-500">Error: {data.error}</div>;
-  }
-
-  return <div>{data.value}</div>;
-}
-```
-
-See [Widget API](Widget-API) for full reference.
+See [Widget API](Widget-API) for the complete interface.

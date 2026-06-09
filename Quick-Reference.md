@@ -2,76 +2,209 @@
 
 Common code patterns and solutions for ORMI application development.
 
+> Imports use the `@workspace/ormi-core` **subpaths** (`/widgets`, `/datasources`, `/datasources/worker`, `/transforms`, `/renderers`, `/dashboard`, `/types`). The root barrel is empty — always import from a subpath.
+
 ### Creating a Widget
 
-```typescript
-import { WidgetDefinition, WidgetProps } from '@workspace/ormi-core';
+A widget `Component` is a `React.FC<TSettings>` that receives the **resolved settings object directly** as its props. There is no `WidgetProps` type and no `{ config, data }` wrapper.
 
-function MyWidget({ config, data }: WidgetProps) {
-  return <div>{data?.value}</div>;
+```typescript
+import { ControlElement, VerticalLayout } from "@jsonforms/core";
+import { WidgetDefinition } from "@workspace/ormi-core/widgets";
+
+interface MyWidgetSettings extends Record<string, unknown> {
+	title: string;
+	count: number;
 }
 
-export function MyWidgetDefinition(): WidgetDefinition {
-  return {
-    id: 'my-widget',
-    name: 'My Widget',
-    schema: { type: 'object', properties: {} },
-    uischema: { type: 'VerticalLayout', elements: [] },
-    Component: MyWidget
-  };
+function MyWidget(props: MyWidgetSettings) {
+	return (
+		<div>
+			{props.title}: {props.count}
+		</div>
+	);
+}
+
+export function MyWidgetDefinition(): WidgetDefinition<MyWidgetSettings> {
+	return {
+		id: "my-widget",
+		name: "My Widget",
+		description: "A minimal example widget",
+		titleProp: "title",
+		schema: {
+			type: "object",
+			properties: {
+				title: { type: "string", title: "Title" },
+				count: { type: "number", title: "Count" },
+			},
+			required: ["title"],
+		},
+		uischema: {
+			type: "VerticalLayout",
+			elements: [
+				{ type: "Control", scope: "#/properties/title" } as ControlElement,
+				{ type: "Control", scope: "#/properties/count" } as ControlElement,
+			],
+		} as VerticalLayout,
+		// Default/initial settings (Partial<TSettings>)
+		data: { title: "My Widget", count: 0 },
+		Component: MyWidget,
+	};
 }
 ```
 
-### Creating a Datasource
+### Consuming Data in a Widget
+
+Widgets do not subscribe to a datasource directly. Wrap the body in a `LocalDataSourcesProvider` (passing the `SelectedTopic`s) and read buffered data with `useLocalDataSource()`, which returns `{ sources, getSource, getSourceId, version }`.
 
 ```typescript
-import { createDatasourceWorker } from "@workspace/ormi-core";
+import {
+	SelectedTopic,
+	useLocalDataSource,
+	LocalDataSourcesProvider,
+} from "@workspace/ormi-core/datasources";
+import { WidgetDefinition } from "@workspace/ormi-core/widgets";
 
-createDatasourceWorker((ctx) => ({
-	async init(settings) {
-		/* setup */
-	},
-	async listTopics() {
-		return [];
-	},
-	async subscribe(topic) {
-		ctx.publish(topic.topic, data, Date.now(), "frame");
+interface ValueWidgetSettings extends Record<string, unknown> {
+	title: string;
+	topic: SelectedTopic;
+}
+
+function ValueWidget(props: ValueWidgetSettings) {
+	const { getSource } = useLocalDataSource();
+
+	// Look up the buffered source for the selected topic.
+	const source = getSource(props.topic);
+	// Source shape: { data: unknown[]; times: number[]; referenceFrameId: string }
+	const latest = source?.data[source.data.length - 1];
+
+	return <div>{String(latest ?? "no data")}</div>;
+}
+
+export function ValueWidgetDefinition(): WidgetDefinition<ValueWidgetSettings> {
+	return {
+		id: "value-widget",
+		name: "Value Widget",
+		description: "Displays the latest value of a topic",
+		titleProp: "title",
+		schema: { type: "object", properties: { title: { type: "string" } } },
+		uischema: { type: "VerticalLayout", elements: [] },
+		data: { title: "Value" },
+		Component: (data: ValueWidgetSettings) => (
+			<LocalDataSourcesProvider SelectedTopics={[data.topic]} buffersSize={1}>
+				<ValueWidget {...data} />
+			</LocalDataSourcesProvider>
+		),
+	};
+}
+```
+
+### Creating a Datasource Worker
+
+Worker logic is defined with `createDatasourceWorker((ctx) => ({ ... }))`. The implementation returns lifecycle methods. `subscribe`/`unsubscribe` return `void` (or a `Promise<void>`) — they do **not** return an unsubscribe function. Publish data with `ctx.publish(topic, data, time?, referenceFrameId?, transfer?)`.
+
+```typescript
+import { createDatasourceWorker } from "@workspace/ormi-core/datasources/worker";
+import type {
+	DatasourceTopic,
+	SelectedTopic,
+} from "@workspace/ormi-core/datasources";
+
+createDatasourceWorker((ctx) => {
+	const intervals = new Map<string, ReturnType<typeof setInterval>>();
+
+	return {
+		async init(settings) {
+			// one-time setup using the provider settings
+			ctx.setRemoteCalls([]);
+		},
+		listTopics(): DatasourceTopic[] {
+			return [];
+		},
+		async subscribe(topic: SelectedTopic) {
+			const id = setInterval(() => {
+				ctx.publish(topic.topic, Math.random(), Date.now());
+			}, 100);
+			intervals.set(topic.topic, id);
+		},
+		async unsubscribe(topic: SelectedTopic) {
+			const id = intervals.get(topic.topic);
+			if (id) clearInterval(id);
+			intervals.delete(topic.topic);
+		},
+		async executeRemoteCall() {
+			return { callId: "noop", status: "failed" as const };
+		},
+		cancelRemoteCall: async () => false,
+		async shutdown() {
+			intervals.forEach((id) => clearInterval(id));
+			intervals.clear();
+		},
+	};
+});
+```
+
+### Creating a Datasource Provider
+
+The provider is a **plain lifecycle component** (it renders `null`). It uses `usePluginsManager()` and instantiates a `WorkerDatasourceHost` inside a `useEffect`, wiring it to the worker module. There is no `useWorkerDatasource` hook.
+
+```typescript
+"use client";
+import { useEffect, useRef } from "react";
+import { usePluginsManager } from "@workspace/ormi-plugins";
+import { WorkerDatasourceHost } from "@workspace/ormi-core/datasources";
+import type { DatasourceProviderSettings } from "@workspace/ormi-core/datasources";
+
+function MyDataSourceProvider(props: DatasourceProviderSettings) {
+	const pluginsManager = usePluginsManager();
+	const hostRef = useRef<WorkerDatasourceHost | null>(null);
+
+	useEffect(() => {
+		const worker = new Worker(
+			new URL("./my-data-source.worker", import.meta.url),
+			{ type: "module", name: `datasource:${props.id}` },
+		);
+
+		const host = new WorkerDatasourceHost({
+			worker,
+			datasourceId: props.id,
+			settings: props,
+			pluginsManager,
+		});
+		hostRef.current = host;
+		host.registerHooks();
+		void host.init();
+
 		return () => {
-			/* cleanup */
+			host.dispose();
+			hostRef.current = null;
 		};
-	},
-	async unsubscribe(topic) {
-		/* cleanup */
-	},
-	async shutdown() {
-		/* cleanup */
-	},
-}));
-```
+	}, [pluginsManager, props.id]);
 
-### Subscribing to Data in a Widget
+	return null;
+}
 
-```typescript
-React.useEffect(() => {
-	const unsubscribe = datasource.subscribe(topic, (data, timestamp) => {
-		setData(data);
-	});
-	return unsubscribe;
-}, [topic, datasource]);
+export { MyDataSourceProvider };
 ```
 
 ### Creating a Plugin
 
+Register definitions through hooks in the constructor. `addFilter` requires `{ id, priority, filter }` — `priority` is **required**. Hook names come from the `PluginsHooks` enum (e.g. `WIDGETS_LIST`, `DATASOURCES_LIST`, `JSON_FORMS_RENDERER`, `TRANSFORM_TREE`, `MAP_LOCAL_VISUALIZERS`).
+
 ```typescript
 import { Plugin, PluginsHooks } from "@workspace/ormi-plugins";
+import { MyWidgetDefinition } from "./export";
 
-class MyPlugin extends Plugin {
+export default class MyPlugin extends Plugin {
 	constructor() {
 		super();
 		this.name = "My Plugin";
+		this.description = "Adds a widget";
+		this.version = "1.0.0";
 
 		this.addFilter(PluginsHooks.WIDGETS_LIST, {
-			id: "my-widgets",
+			id: "my-plugin-widgets",
+			priority: 10,
 			filter: (widgets) => {
 				widgets.push(MyWidgetDefinition());
 				return widgets;
@@ -81,173 +214,186 @@ class MyPlugin extends Plugin {
 }
 ```
 
-### JSON Schema with UI Schema
+### Registering a Datasource Definition
+
+A `DatasourceDefinition` requires a `data` field (the default provider settings). Register it on `DATASOURCES_LIST`.
 
 ```typescript
-schema: {
-  type: 'object',
-  properties: {
-    title: { type: 'string' },
-    count: { type: 'number' }
-  }
-},
-uischema: {
-  type: 'VerticalLayout',
-  elements: [
-    { scope: '#/properties/title' },
-    { scope: '#/properties/count' }
-  ]
+import type { DatasourceDefinition } from "@workspace/ormi-core/datasources";
+import { MyDataSourceProvider } from "./my-data-source";
+
+export const datasourceDefinition: DatasourceDefinition = {
+	id: "my-datasource",
+	name: "My Datasource",
+	description: "Example datasource",
+	schema: { type: "object", properties: {} },
+	data: { id: "my-datasource", title: "My Datasource", enable: true },
+	Provider: MyDataSourceProvider,
+};
+```
+
+### Registering a JSON Forms Renderer
+
+Renderers are registered on the `JSON_FORMS_RENDERER` hook as `{ tester, renderer }` entries (`JsonFormsRendererRegistryEntry`). There is no `RENDERERS_LIST` hook.
+
+```typescript
+import { Plugin, PluginsHooks } from "@workspace/ormi-plugins";
+import type { JsonFormsRendererRegistryEntry } from "@jsonforms/core";
+import MyRenderer, { myTester } from "./my-renderer";
+
+export default class MyRendererPlugin extends Plugin {
+	constructor() {
+		super();
+		this.name = "My Renderer Plugin";
+
+		this.addFilter(PluginsHooks.JSON_FORMS_RENDERER, {
+			id: "my-renderer",
+			priority: 10,
+			filter: (renderers: JsonFormsRendererRegistryEntry[]) => {
+				renderers.push({ tester: myTester, renderer: MyRenderer });
+				return renderers;
+			},
+		});
+	}
 }
 ```
 
 ### Using Transforms
 
+There is no `useTransforms` hook. The transform hooks live in `@workspace/ormi-core/transforms`:
+
+- `useTransformSource()` → `{ transformsTrees: Map<string, TransformTree> }`
+- `useTransformFrameCount()` → `number`
+- `useTransformToGPS(sourceFrameId, gpsFrameId, gpsOriginData)` → GPS conversion helpers
+- `useGPSOrigin(gpsTopic, getSource)` → latest `GeolocationPosition | null`
+
 ```typescript
-import { useTransforms } from '@workspace/ormi-core';
+import {
+	useTransformSource,
+	useTransformFrameCount,
+} from "@workspace/ormi-core/transforms";
 
-function MyComponent() {
-  const { transform } = useTransforms();
+function FrameStatus() {
+	const { transformsTrees } = useTransformSource();
+	const frameCount = useTransformFrameCount();
 
-  const transformed = transform(
-    point,
-    'source_frame',
-    'target_frame'
-  );
-
-  return <div>{JSON.stringify(transformed)}</div>;
+	return (
+		<div>
+			{transformsTrees.size} trees, {frameCount} frames
+		</div>
+	);
 }
 ```
 
 ### Zero-Copy Data Transfer
 
+`ctx.publish` accepts a `transfer` array as its 5th argument to move buffers without copying. The `time` and `referenceFrameId` arguments come first.
+
 ```typescript
-// Publish large array without copying
-const points = new Float32Array([...]);
+const positions = new Float32Array(/* ... */);
 ctx.publish(
-  '/points',
-  points,
-  Date.now(),
-  'frame',
-  [points.buffer]  // Transfer buffer
+	"/points",
+	{ points: positions },
+	Date.now(),
+	undefined, // referenceFrameId
+	[positions.buffer], // transferred, not copied
 );
 ```
 
-### Error Handling
+### Instance Types
+
+These are the runtime instance types stored in a dashboard. Definitions describe a widget/datasource type; instances are configured placements.
 
 ```typescript
-// In worker
-try {
-  // operation
-} catch (error) {
-  ctx.publishError(topic.topic, error);
+// @workspace/ormi-core/widgets — a placed widget instance
+interface Widget<TSettings = Record<string, unknown>> {
+	widget_id: string; // points to the WidgetDefinition id
+	box_id: string; // unique id for this instance
+	title: string;
+	settings: TSettings;
 }
 
-// In provider
-const { datasource, error } = useWorkerDatasource();
-if (error) {
-  return <p>Error: {error.message}</p>;
+// @workspace/ormi-core/datasources — a configured datasource instance
+interface Datasource {
+	datasource_id: string; // points to the DatasourceDefinition id
+	title: string;
+	settings: DatasourceProviderSettings;
+}
+
+// Base provider settings every datasource extends
+interface DatasourceProviderSettings {
+	id: string;
+	title: string;
+	enable: boolean;
 }
 ```
 
-### Dashboard Configuration
+### Definition Types
 
 ```typescript
-interface DashboardConfig {
+// @workspace/ormi-core/widgets
+interface WidgetDefinition<TSettings = Record<string, unknown>> {
 	id: string;
 	name: string;
-	layout: LayoutModel;
-	widgets: WidgetInstance[];
-	datasources: DatasourceInstance[];
-}
-
-interface WidgetInstance {
-	id: string;
-	definition: string; // widget id
-	config: Record<string, any>;
-	topic?: string;
-}
-```
-
-### TypeScript Types
-
-```typescript
-// Widget
-interface WidgetDefinition {
-	id: string;
-	name: string;
-	schema: JSONSchema7;
+	description: string;
+	icon?: JSX.Element;
+	titleProp?: string;
+	schema: JsonSchema;
 	uischema: UISchemaElement;
-	Component: React.ComponentType<WidgetProps>;
+	data: Partial<TSettings>; // default/initial settings
+	Component: React.FC<TSettings>; // receives resolved settings as props
 }
 
-// Datasource
-interface DatasourceDefinition {
+// @workspace/ormi-core/datasources
+interface DatasourceDefinition<T = DatasourceProviderSettings> {
 	id: string;
 	name: string;
-	schema: JSONSchema7;
-	uischema: UISchemaElement;
-	Provider: React.ComponentType;
+	description: string;
+	titleProp?: string;
+	schema: JsonSchema;
+	uischema?: UISchemaElement;
+	data: T; // required: default provider settings
+	Provider: FC<T>; // lifecycle component, no children
 }
 
-// Topic
-interface Topic {
+// @workspace/ormi-core/datasources
+interface DatasourceTopic {
 	topic: string;
-	type: string;
-	size: number;
+	datasource_id: string;
+	source: DatasourceProviderSettings;
+	type: string; // webapp data type
+	rawType: string; // datasource-native data type
+	bufferSize?: number;
 }
-```
-
-### Debugging
-
-```typescript
-// Enable debug logging in worker
-console.log("Worker: subscribing to", topic);
-
-// Check RPC communication
-console.log("RPC message:", method, args);
-
-// Verify data flow
-ctx.publish(topic, data, Date.now(), frameId);
 ```
 
 ### Performance Tips
 
 1. Use `React.memo` for expensive widgets
-2. Debounce high-frequency updates
-3. Lazy load 3D libraries
-4. Transfer large buffers with zero-copy
-5. Unsubscribe in cleanup
+2. Debounce or throttle high-frequency rendering
+3. Lazy load heavy 3D libraries
+4. Transfer large buffers with the `transfer` argument of `ctx.publish`
+5. Set a small `buffersSize` on `LocalDataSourcesProvider` when only the latest value matters
 
 ### Common Patterns
 
-**Conditional topic subscription:**
+**Render a placeholder until a topic is selected:**
 
 ```typescript
-useEffect(() => {
-	if (!config.topic) return;
-	const unsubscribe = datasource.subscribe(config.topic, onData);
-	return unsubscribe;
-}, [config.topic]);
+Component: (data: MySettings) =>
+	data.topic ? (
+		<LocalDataSourcesProvider SelectedTopics={[data.topic]} buffersSize={1}>
+			<MyWidget {...data} />
+		</LocalDataSourcesProvider>
+	) : (
+		<div>Please select a topic in the widget configuration.</div>
+	);
 ```
 
-**Config with defaults:**
+**Settings with defaults via the definition `data` field:**
 
 ```typescript
-const config = {
-	title: "Default Title",
-	...userConfig,
-};
-```
-
-**Loading state:**
-
-```typescript
-const [loading, setLoading] = useState(true);
-useEffect(() => {
-	setLoading(true);
-	// operation
-	setLoading(false);
-}, []);
+data: { title: "Default Title", count: 0 }
 ```
 
 See full documentation in [Documentation](Home).
