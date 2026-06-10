@@ -58,13 +58,16 @@ this.addFilter(PluginsHooks.WIDGETS_LIST, {
 React components with JSON Schema configuration:
 
 ```typescript
+// Define the component at module scope and reference it (stable identity).
+const MyWidget = ({ title }) => <div>{title}</div>;
+
 export function MyWidgetDefinition() {
 	return {
 		id: "my-widget",
 		name: "My Widget",
 		schema: { /* JSON Schema */ },
 		uischema: { /* UI Schema */ },
-		Component: ({ title }) => <div>{title}</div>,
+		Component: MyWidget,
 	};
 }
 ```

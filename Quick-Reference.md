@@ -81,6 +81,15 @@ function ValueWidget(props: ValueWidgetSettings) {
 	return <div>{String(latest ?? "no data")}</div>;
 }
 
+// Module-level wrapper that provides the datasource context (stable identity).
+function ValueWidgetView(data: ValueWidgetSettings) {
+	return (
+		<LocalDataSourcesProvider SelectedTopics={[data.topic]} buffersSize={1}>
+			<ValueWidget {...data} />
+		</LocalDataSourcesProvider>
+	);
+}
+
 export function ValueWidgetDefinition(): WidgetDefinition<ValueWidgetSettings> {
 	return {
 		id: "value-widget",
@@ -90,11 +99,7 @@ export function ValueWidgetDefinition(): WidgetDefinition<ValueWidgetSettings> {
 		schema: { type: "object", properties: { title: { type: "string" } } },
 		uischema: { type: "VerticalLayout", elements: [] },
 		data: { title: "Value" },
-		Component: (data: ValueWidgetSettings) => (
-			<LocalDataSourcesProvider SelectedTopics={[data.topic]} buffersSize={1}>
-				<ValueWidget {...data} />
-			</LocalDataSourcesProvider>
-		),
+		Component: ValueWidgetView, // stable reference, not an inline arrow
 	};
 }
 ```
@@ -377,18 +382,22 @@ interface DatasourceTopic {
 
 ### Common Patterns
 
-**Render a placeholder until a topic is selected:**
+**Render a placeholder until a topic is selected** (define the component at module scope, then `Component: MyWidgetView`):
 
 ```typescript
-Component: (data: MySettings) =>
-	data.topic ? (
+function MyWidgetView(data: MySettings) {
+	if (!data.topic) {
+		return <div>Please select a topic in the widget configuration.</div>;
+	}
+	return (
 		<LocalDataSourcesProvider SelectedTopics={[data.topic]} buffersSize={1}>
 			<MyWidget {...data} />
 		</LocalDataSourcesProvider>
-	) : (
-		<div>Please select a topic in the widget configuration.</div>
 	);
+}
 ```
+
+**Always reference a stable `Component`** — the definition factory re-runs on every dashboard render, so an inline arrow (`Component: (data) => …`) gives the widget a new identity each render and remounts it. Point `Component` at a module-level component instead.
 
 **Settings with defaults via the definition `data` field:**
 

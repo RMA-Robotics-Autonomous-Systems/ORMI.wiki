@@ -15,6 +15,9 @@ A widget definition combines:
 ### Minimal Definition
 
 ```typescript
+// Stable, module-level component — referenced by the definition below.
+const MyWidget = ({ title }: { title: string }) => <div>{title}</div>;
+
 export function MyWidgetDefinition(): WidgetDefinition<{ title: string }> {
 	return {
 		id: "my-widget",
@@ -24,7 +27,7 @@ export function MyWidgetDefinition(): WidgetDefinition<{ title: string }> {
 		schema: { type: "object", properties: { title: { type: "string" } } },
 		uischema: { type: "VerticalLayout", elements: [{ scope: "#/properties/title" }] },
 		data: { title: "Default" },
-		Component: ({ title }) => <div>{title}</div>,
+		Component: MyWidget,
 	};
 }
 ```
@@ -48,6 +51,7 @@ extensibilityHook: (definition, pluginsManager) => {
 
 ### Constraints
 
+- `Component` must be a stable, module-level reference — never an inline arrow created inside the definition factory (the factory re-runs every dashboard render, so an inline arrow would remount the widget each time).
 - `Component` props must match schema-backed settings shape.
 - `titleProp` must point to an existing schema property.
 - `data` should include sensible defaults for required fields.

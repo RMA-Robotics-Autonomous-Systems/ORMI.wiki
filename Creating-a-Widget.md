@@ -94,7 +94,20 @@ function ValueBody(props: ValueSettings) {
 
 `data` holds the default/initial settings (`Partial<TSettings>`); the resolved settings are passed to `Component` at runtime.
 
+`Component` must be a **stable, module-level component reference** — never an inline arrow created inside the factory's `return`. The dashboard re-invokes the definition factory on every render, and the widget host uses `definition.Component` directly as the React component type; an inline arrow produces a new identity each render, so React remounts the widget (resetting state, re-running effects, dropping connections). Define the wrapper at module scope and reference it:
+
 ```typescript
+function ValueWidget(settings: ValueSettings) {
+	if (!settings.topic) {
+		return <div className="p-4 text-gray-500">Select a topic.</div>;
+	}
+	return (
+		<LocalDataSourcesProvider SelectedTopics={[settings.topic]} buffersSize={1}>
+			<ValueBody {...settings} />
+		</LocalDataSourcesProvider>
+	);
+}
+
 export function ValueWidgetDefinition(): WidgetDefinition<ValueSettings> {
 	return {
 		id: "value-widget",
@@ -104,14 +117,7 @@ export function ValueWidgetDefinition(): WidgetDefinition<ValueSettings> {
 		schema,
 		uischema,
 		data: { title: "Value" },
-		Component: (settings: ValueSettings) =>
-			settings.topic ? (
-				<LocalDataSourcesProvider SelectedTopics={[settings.topic]} buffersSize={1}>
-					<ValueBody {...settings} />
-				</LocalDataSourcesProvider>
-			) : (
-				<div className="p-4 text-gray-500">Select a topic.</div>
-			),
+		Component: ValueWidget, // stable reference, not an inline arrow
 	};
 }
 ```
