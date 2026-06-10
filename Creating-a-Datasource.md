@@ -14,6 +14,8 @@ See [Creating a Plugin](Creating-a-Plugin) for the surrounding plugin wiring and
 
 The worker runs in a dedicated Web Worker. Define it with `createDatasourceWorker((ctx) => impl)`. `subscribe`/`unsubscribe` return `void` (not an unsubscribe function) — keep your own handle map. Publish with `ctx.publish(topic, data, time?, referenceFrameId?, transfer?)`.
 
+`subscribe`/`advertise` must be **idempotent under re-flush**: the subscription registry re-issues `-subscribe`/`-advertise` on every datasource reconnect, so keep a per-topic refcount, dedupe a repeat subscribe (increment and return — don't open a second subscription), and make `unsubscribe` a no-op for a topic that isn't subscribed. Open/close the real subscription only on the 0↔1 transition. The example below omits refcounting for brevity; see the bundled rosbridge/foxglove/tello workers for the full pattern.
+
 ```typescript
 // my-data-source.worker.ts
 import { createDatasourceWorker } from "@workspace/ormi-core/datasources/worker";

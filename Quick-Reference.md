@@ -104,6 +104,28 @@ export function ValueWidgetDefinition(): WidgetDefinition<ValueWidgetSettings> {
 }
 ```
 
+### Gating a Widget on Datasource Health
+
+Widgets mount before their datasources connect. `useLocalDataSource()` also returns `health` (aggregate, `connecting | online | offline`) and `getTopicHealth(topic)`. Gate a single-topic display widget with `DatasourceGate` so an offline datasource shows a clear card instead of an empty/zero value.
+
+```typescript
+import { useLocalDataSource } from "@workspace/ormi-core/datasources";
+import { DatasourceGate } from "@workspace/ui/components/datasource-gate";
+
+function ValueBody(props: { topic: SelectedTopic }) {
+	const { getSource, health } = useLocalDataSource();
+	const latest = getSource(props.topic)?.data.at(-1);
+
+	return (
+		<DatasourceGate health={health} title={props.topic.source.title}>
+			<div>{String(latest ?? "no data")}</div>
+		</DatasourceGate>
+	);
+}
+```
+
+Multi-topic widgets degrade per series via `getTopicHealth(topic)`; control/publisher and last-known-value widgets don't gate. A throw in a widget body is caught by a per-widget error boundary (localized fallback, won't crash the dashboard).
+
 ### Creating a Datasource Worker
 
 Worker logic is defined with `createDatasourceWorker((ctx) => ({ ... }))`. The implementation returns lifecycle methods. `subscribe`/`unsubscribe` return `void` (or a `Promise<void>`) — they do **not** return an unsubscribe function. Publish data with `ctx.publish(topic, data, time?, referenceFrameId?, transfer?)`.

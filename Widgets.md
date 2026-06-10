@@ -39,6 +39,44 @@ export function MyWidgetDefinition(): WidgetDefinition<{ title: string }> {
 | `TopicSelect` | Select topic with type filtering | `{ type: "TopicSelect", scope: "#/properties/topic", options: { dataRequirements: { accepts: ["number"] } } }` |
 | `FrameSelect` | Select coordinate frame          | `{ type: "FrameSelect", scope: "#/properties/frameId" }`                                                       |
 
+### Per-Widget Error Boundary
+
+Every widget body is wrapped in its own error boundary by the dashboard host. A widget that throws (render or lifecycle) shows a localized fallback with a manual **Retry** — it does not crash the rest of the dashboard. The boundary resets automatically when the widget id changes, so a transient throw (e.g. data briefly absent before a datasource is ready) clears once inputs change. You don't add the boundary yourself; just be aware a throw is contained, not fatal.
+
+### Datasource Health and Offline Gating
+
+Widgets mount immediately, before their datasources connect, so a data-display widget must say something useful when its datasource is `connecting` or `offline` instead of rendering a misleading empty/zero value.
+
+`useLocalDataSource()` exposes datasource health alongside the buffered sources:
+
+- `health` — aggregate worst-case across the provider's topics (`offline` if any topic is offline, else `connecting` if any is connecting, else `online`).
+- `getTopicHealth(topic)` — health of a single topic's datasource.
+
+Health is one of `connecting | online | offline`.
+
+**The standard pattern:** single-topic value/status display widgets wrap their body in `<DatasourceGate>` (from `@workspace/ui/components/datasource-gate`), which renders the body only while `online` and otherwise shows a clear offline/connecting card:
+
+```typescript
+import { useLocalDataSource } from "@workspace/ormi-core/datasources";
+import { DatasourceGate } from "@workspace/ui/components/datasource-gate";
+
+function StatusBody(props: { topic: SelectedTopic }) {
+	const { sources, health } = useLocalDataSource();
+	const value = /* read latest from sources */;
+
+	return (
+		<DatasourceGate health={health} title={props.topic.source.title}>
+			{/* widget body — only rendered while online */}
+		</DatasourceGate>
+	);
+}
+```
+
+**When NOT to blank the whole widget:**
+
+- **Multi-topic** widgets degrade **per series** via `getTopicHealth(topic)` (mark that one series offline) rather than gating the entire widget on the aggregate `health`.
+- **Control / publisher** widgets and **history / last-known-value** widgets should **not** blank on offline — they keep showing their buffered data or stay interactive.
+
 ### Extensibility Hook
 
 `extensibilityHook` allows post-registration mutation of the definition using `pluginsManager`.

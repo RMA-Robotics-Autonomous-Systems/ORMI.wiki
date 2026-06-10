@@ -9,8 +9,20 @@ Data flows through isolated Web Workers using a typed RPC protocol:
 1. **Worker**: Runs datasource, publishes data via `ctx.publish()`
 2. **Host**: RPC client in main thread, forwards to PluginManager
 3. **PluginManager**: Pub/sub broker, dispatches to subscribers
-4. **LocalDataSourceProvider**: Buffers updates at 30Hz per widget
-5. **Widget**: Receives data via props/hooks
+4. **Subscription registry**: Owns subscribe/unsubscribe wiring; flushes intents on datasource readiness (see below)
+5. **LocalDataSourceProvider**: Buffers updates at 30Hz per widget
+6. **Widget**: Receives data via props/hooks
+
+### Subscription Lifecycle
+
+Widgets never issue `-subscribe`/`-unsubscribe` directly. A **subscription registry** (`getDatasourceSubscriptionRegistry(pluginsManager)` from `@workspace/utils`) owns all subscribe/unsubscribe and advertise/unadvertise wire traffic. There is one registry per `PluginsManager` instance.
+
+1. A widget's `LocalDataSourcesProvider` declares a subscribe **intent** per selected topic (`registry.subscribe({ topic, onData })`).
+2. The registry issues the real `-subscribe` only when the backing datasource is **ready** (`DATASOURCE_READY`). An intent declared before its datasource connects simply waits — no polling, no timeout.
+3. On **every** `DATASOURCE_READY` the registry re-issues subscribe for its live intents, so subscriptions survive a datasource that connects after the widget mounts and survive reconnects (`DATASOURCE_DISPOSED` → `DATASOURCE_READY`).
+4. Intents are refcounted per wire key (`createTopicKey`, from `@workspace/utils` → `dsId::topic[::property]`); the registry only fires `-unsubscribe` when the last intent for a key is released.
+
+Because each topic degrades independently, **one offline datasource never blocks the others**. The dashboard mounts immediately — there is no longer an "all datasources connected" gate that hides the dashboard until everything is up. Widgets degrade per-datasource (see [Widgets](Widgets)).
 
 ### Worker RPC Protocol
 

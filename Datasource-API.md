@@ -83,6 +83,8 @@ interface DatasourceWorkerImplementation<Settings = DatasourceProviderSettings> 
 
 Note: `subscribe` and `unsubscribe` return `void` — they do **not** return an unsubscribe function. Track your own handles and clean them up in `unsubscribe`/`shutdown`.
 
+**Idempotency under re-flush.** The subscription registry (see [Data Flow](Data-Flow)) re-issues `-subscribe`/`-advertise` on every datasource reconnect. A worker's `subscribe`/`advertise` must therefore be idempotent: re-subscribing an already-subscribed topic must dedupe via a refcount (increment and return, not open a second subscription), and `unsubscribe` must tolerate a topic that is not subscribed (or is still subscribing) with a no-op. The bundled `ormi-rosbridge-suite`, `ormi-foxglove`, and `ormi-tello` workers all keep a per-topic refcount and only open/close the underlying subscription on the 0↔1 transition.
+
 ### Worker context (`ctx`)
 
 The context passed to your factory exposes exactly these methods:

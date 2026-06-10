@@ -90,7 +90,31 @@ function ValueBody(props: ValueSettings) {
 }
 ```
 
-### 5. Export the definition
+### 5. Handle an offline datasource
+
+Widgets mount before their datasources connect, so a single-topic display widget should not render an empty/zero value while its datasource is `connecting` or `offline`. Read `health` from `useLocalDataSource()` and gate the body with `DatasourceGate`:
+
+```typescript
+import { DatasourceGate } from "@workspace/ui/components/datasource-gate";
+
+function ValueBody(props: ValueSettings) {
+	const { getSource, health } = useLocalDataSource();
+	const source = getSource(props.topic);
+	const latest = source?.data.at(-1);
+
+	return (
+		<DatasourceGate health={health} title={props.topic.source.title}>
+			<div>{String(latest ?? "No data")}</div>
+		</DatasourceGate>
+	);
+}
+```
+
+Multi-topic widgets degrade per series via `getTopicHealth(topic)` instead of blanking the whole widget; control/publisher and last-known-value widgets keep rendering their buffered data and should not gate.
+
+A throw in your widget body is caught by a per-widget error boundary and shown as a localized fallback — it won't crash the dashboard.
+
+### 6. Export the definition
 
 `data` holds the default/initial settings (`Partial<TSettings>`); the resolved settings are passed to `Component` at runtime.
 
@@ -122,7 +146,7 @@ export function ValueWidgetDefinition(): WidgetDefinition<ValueSettings> {
 }
 ```
 
-### 6. Register in the plugin
+### 7. Register in the plugin
 
 Add the definition via the `WIDGETS_LIST` hook (note the required `priority`):
 
