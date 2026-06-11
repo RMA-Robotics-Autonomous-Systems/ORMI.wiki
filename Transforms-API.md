@@ -108,11 +108,16 @@ function processTFMessage(
 ): void;
 
 // Drops this datasource's edges. By default keeps its static (/tf_static) edges;
-// pass { includeStatic: true } for a full disconnect.
+// pass { includeStatic: true } for a full disconnect. Low-level primitive.
 function clearTransformsFromDatasource(
 	datasourceId: string,
 	options?: { includeStatic?: boolean },
 ): void;
+
+// Core-owned automatic cleanup: drop every transform source NOT in liveSourceIds (including
+// its static edges). Called by the core datasource provider when the configured datasource set
+// changes; datasource plugins do not clear their own transforms.
+function reconcileTransformSources(liveSourceIds: Set<string>): void;
 ```
 
 Datasources convert each transform to the THREE convention at their boundary before calling `processTFMessage`; updates are O(1) per transform (upsert by child frame), so re-parenting and idempotent static re-delivery are handled for free. Plugins can contribute through the `TRANSFORM_TREE` hook. Consumers always read via the hooks above.
