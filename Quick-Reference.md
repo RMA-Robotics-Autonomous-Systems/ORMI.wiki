@@ -289,26 +289,24 @@ export default class MyRendererPlugin extends Plugin {
 
 There is no `useTransforms` hook. The transform hooks live in `@workspace/ormi-core/transforms`:
 
-- `useTransformSource()` → `{ transformsTrees: Map<string, TransformTree> }`
+- `useTransformEdges(source?)` → `TransformEdge[]` (raw edges, optionally per-source)
+- `useTransformTable()` → `TransformTable` snapshot (for chain/geometry resolution)
 - `useTransformFrameCount()` → `number`
+- `useWorldFrames(targetFrame?)` / `useWorldPose(frameId)` → world-space geometry
 - `useTransformToGPS(sourceFrameId, gpsFrameId, gpsOriginData)` → GPS conversion helpers
 - `useGPSOrigin(gpsTopic, getSource)` → latest `GeolocationPosition | null`
 
 ```typescript
 import {
-	useTransformSource,
+	useTransformEdges,
 	useTransformFrameCount,
 } from "@workspace/ormi-core/transforms";
 
 function FrameStatus() {
-	const { transformsTrees } = useTransformSource();
+	const edges = useTransformEdges();
 	const frameCount = useTransformFrameCount();
 
-	return (
-		<div>
-			{transformsTrees.size} trees, {frameCount} frames
-		</div>
-	);
+	return <div>{frameCount} frames</div>;
 }
 ```
 

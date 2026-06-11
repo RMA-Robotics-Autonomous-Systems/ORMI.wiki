@@ -62,4 +62,20 @@ interface DatasourceTopic {
 
 Widgets filter topics via `dataRequirements.accepts`.
 
+### Transform (TF) Data Flow
+
+TF data does not flow through a datasource's normal value pipeline; it has its own shared store:
+
+```
+TF topic (/tf, /tf_static)
+  → datasource boundary: convert each transform ROS → THREE, tag isStatic
+  → processTFMessage(datasourceId, msg, { isStatic })   // O(1) upsert per edge
+  → TransformTable (flat Map<frameId, TransformEdge>, authoritative)
+  → transformVersionAtom bump (leading-edge sync + trailing-coalesced ≤ ~60 Hz — see Transforms)
+  → derived selectors: findTransformChain / selectWorldFrames / selectFrameDiagnostics
+  → widgets via useTransformEdges / useWorldFrames / useTransformToGPS
+```
+
+Keeping the table flat makes per-message updates O(1) (no tree clone), makes re-parenting and idempotent `/tf_static` re-delivery free, and lets a 100 Hz stream coalesce to ~one React render per ~16 ms timer window. See [Transforms & Coordinates](Transforms).
+
 See [Datasources](Datasources) for worker implementation.

@@ -2,28 +2,32 @@
 
 ORMI maintains a TF-style tree of coordinate frames so multi-sensor data can be related spatially (sensor → body → world, GPS → local, etc.). Datasources feed transforms into a shared store; widgets read from it through hooks. There is no single `useTransforms()` hook.
 
-### Reading the transform tree
+The authoritative state is a **flat edge table** (`TransformTable` — a `Map` from a child frame id to a `TransformEdge`). Each incoming transform is an O(1) upsert keyed by child frame, so re-parenting (a frame's parent changing over time) just works and repeated static delivery is idempotent. World poses, chains, and diagnostics are **derived from the table at read time** — there is no stored tree. A monotonic version counter drives reactivity, so a high-rate TF stream doesn't force a React render per message. Bumps are **leading-edge synchronous + trailing-coalesced**: the first change after a quiet period commits immediately (no timer involved — a dropped or starved callback can never strand consumers on a stale snapshot), while rapid follow-up changes within ~16 ms coalesce into a single trailing `setTimeout` bump (~60 Hz cap). A watchdog in `processTFMessage` force-commits any trailing bump that has overstayed ~100 ms, so under live TF traffic a stuck timer costs at most a brief delay — never a permanent freeze. (A pure-deferred design — rAF or timer — hung every notification on one one-shot callback; one lost callback froze the whole TF UI, observed in production.)
+
+Frames that are only ever referenced as a parent (e.g. a fixed `map` root that is never itself published as a child) are **not** materialised as phantom identity nodes in the table; chain resolution treats the unobserved parent as an identity virtual root at query time. For **display**, `selectWorldFrames` emits each such virtual root as a real `WorldFrame` at the tree origin, flagged `inferred: true` (rendered distinctly — e.g. wireframe — in the 3D tree), with its children parented to it; real edges are never `inferred`.
+
+Table keys are **namespaced by source** as `${datasourceId}::${rawFrameId}`, so two datasources that publish the same bare frame names (e.g. two robots each with `map`/`odom`/`base_link`) stay in independent trees instead of colliding. The bare name is preserved on `rawFrameId` for display, and legacy **bare** frame references (a saved `targetFrame: "base_link"`, a layer's `referenceFrameId`) resolve automatically to the uniquely-matching namespaced frame — so single-source scenes need no change. A bare name that matches more than one source is ambiguous and must be qualified. Helpers: `namespaceFrame`, `frameRawName`, `frameSource`.
+
+### Reading the transforms
 
 The transform hooks are exported from `@workspace/ormi-core/transforms`:
 
 ```typescript
 import {
-	useTransformSource,
+	useTransformEdges,
+	useTransformTable,
 	useTransformFrameCount,
 } from "@workspace/ormi-core/transforms";
 
 function FrameStatus() {
-	// transformsTrees: Map<string, TransformTree>
-	const { transformsTrees } = useTransformSource();
-	const frameCount = useTransformFrameCount(); // number of frames across all trees
+	const edges = useTransformEdges(); // TransformEdge[]; optionally filter by source
+	const frameCount = useTransformFrameCount(); // number of edges (child frames)
 
-	return (
-		<div>
-			{transformsTrees.size} trees · {frameCount} frames
-		</div>
-	);
+	return <div>{frameCount} frames</div>;
 }
 ```
+
+`useTransformEdges(source?)` returns the live edges; `useTransformTable()` returns a `Map` snapshot for chain/geometry resolution. Both refresh when transforms change. For non-React access, use `getTransformTable()` (treat as read-only) or `subscribeToTransforms(cb)`. Higher-level hooks — `useWorldFrames`, `useWorldPose`, `useFrameDiagnostics` — derive world-space geometry and per-frame diagnostics (see the API reference).
 
 ### Converting to GPS
 
@@ -53,17 +57,24 @@ type Transform = {
 	convention?: CoordinateConvention;
 };
 
-type TransformTree = {
-	id: string;
+// Authoritative flat state:
+type TransformEdge = {
+	frameId: string; // table key (the child frame)
+	rawFrameId: string; // frame id as published
 	parentId: string;
-	transform: Transform;
-	children: Map<string, TransformTree>;
-	convention?: CoordinateConvention;
+	source: string; // datasource that published this edge
+	transform: Transform; // child-in-parent, already in THREE convention
+	stamp?: number; // header stamp in seconds, if provided
+	receivedAt: number; // monotonic ms; drives staleness
+	isStatic: boolean; // from /tf_static — never goes stale
+	parentObserved: boolean; // was the parent itself seen as a child edge?
 };
+
+type TransformTable = Map<string, TransformEdge>;
 ```
 
 ### How transforms get populated
 
-Transforms are not registered through a "transform datasource". A datasource that carries TF data feeds the shared transform store, and plugins can participate via the `TRANSFORM_TREE` hook. The store is exposed to the UI through the hooks above (it is a shared Jotai store, not a plugin filter that returns points).
+Transforms are not registered through a "transform datasource". A datasource that carries TF data converts each transform to the THREE convention at its boundary and feeds the shared table via `processTFMessage(datasourceId, message, { isStatic })`; plugins can participate via the `TRANSFORM_TREE` hook. Each edge is tagged with its `source`, so `clearTransformsFromDatasource(id)` drops only that datasource's edges — and by default keeps its static (`/tf_static`) edges so a widget remount doesn't lose latched frames. The store is a shared Jotai store, exposed to the UI through the hooks above (not a plugin filter that returns points).
 
 See [Transforms API Reference](Transforms-API).
