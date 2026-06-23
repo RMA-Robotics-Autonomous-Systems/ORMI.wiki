@@ -17,6 +17,7 @@
 - [Transforms & Coordinates](Transforms)
 - [Templates](Templates)
 - [Button Holders](Button-Holders)
+- [Observability](Observability)
 
 ## API Reference
 
