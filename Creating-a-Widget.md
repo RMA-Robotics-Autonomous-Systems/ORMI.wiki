@@ -65,6 +65,23 @@ const uischema = {
 };
 ```
 
+#### Accepting topics by raw type (`acceptsRaw`)
+
+`accepts` matches the **webapp** type (`topic.type`). For topics that have **no** webapp type — custom datasource/ROS messages the widget consumes raw — declare the raw type names in `acceptsRaw`, matched directly against `topic.rawType`. A topic is compatible when its webapp type is in `accepts` **OR** its raw type is in `acceptsRaw`, so a widget may set `accepts: []` and rely solely on `acceptsRaw`.
+
+```typescript
+{
+	type: "TopicSelect",
+	scope: "#/properties/topic",
+	options: {
+		dataRequirements: {
+			accepts: [],
+			acceptsRaw: ["c2_msgs/msg/SwarmLog", "c2_msgs/msg/MissionFeedback"],
+		},
+	},
+}
+```
+
 ### 4. Consume data with `useLocalDataSource`
 
 Widgets do not subscribe to a datasource object. Wrap the body in a `LocalDataSourcesProvider` (passing the selected topics) and read buffered data with `useLocalDataSource()`.

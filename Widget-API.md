@@ -41,7 +41,17 @@ interface Widget<
 interface TopicSelectElement extends Omit<ControlElement, "type"> {
 	type: "TopicSelect";
 	options?: {
-		dataRequirements?: { accepts: string[] };
+		dataRequirements?: {
+			/** Webapp types this widget accepts (matched against topic.type). */
+			accepts: string[];
+			/**
+			 * Raw datasource type names this widget accepts (matched directly
+			 * against topic.rawType, e.g. "c2_msgs/msg/SwarmLog"). Use for
+			 * topics that have no webapp type. A topic is compatible if its
+			 * webapp type is in `accepts` OR its raw type is in `acceptsRaw`.
+			 */
+			acceptsRaw?: string[];
+		};
 	};
 }
 
