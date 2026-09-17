@@ -45,7 +45,10 @@ interface DatasourceDefinition<T = DatasourceProviderSettings> {
 
 ```typescript
 import { createDatasourceWorker } from "@workspace/ormi-core/datasources/worker";
-import type { DatasourceTopic, SelectedTopic } from "@workspace/ormi-core/datasources";
+import type {
+	DatasourceTopic,
+	SelectedTopic,
+} from "@workspace/ormi-core/datasources";
 
 createDatasourceWorker((ctx) => {
 	const handles = new Map<string, () => void>();
@@ -59,7 +62,11 @@ createDatasourceWorker((ctx) => {
 				{
 					topic: "/sensor/temperature",
 					datasource_id: "my-datasource",
-					source: { id: "my-datasource", title: "My Datasource", enable: true },
+					source: {
+						id: "my-datasource",
+						title: "My Datasource",
+						enable: true,
+					},
 					type: "number",
 					rawType: "sensor_msgs/Temperature",
 				},
@@ -105,10 +112,13 @@ function MyDatasourceProvider(props: DatasourceProviderSettings) {
 	const hostRef = useRef<WorkerDatasourceHost | null>(null);
 
 	useEffect(() => {
-		const worker = new Worker(new URL("./my-datasource.worker", import.meta.url), {
-			type: "module",
-			name: `datasource:${props.id}`,
-		});
+		const worker = new Worker(
+			new URL("./my-datasource.worker", import.meta.url),
+			{
+				type: "module",
+				name: `datasource:${props.id}`,
+			},
+		);
 		const host = new WorkerDatasourceHost({
 			worker,
 			datasourceId: props.id,
@@ -119,7 +129,12 @@ function MyDatasourceProvider(props: DatasourceProviderSettings) {
 		host.registerHooks();
 		void host
 			.init()
-			.then(() => pluginsManager.doAction(PluginsHooks.DATASOURCE_READY, props.id));
+			.then(() =>
+				pluginsManager.doAction(
+					PluginsHooks.DATASOURCE_READY,
+					props.id,
+				),
+			);
 		return () => {
 			pluginsManager.doAction(PluginsHooks.DATASOURCE_DISPOSED, props.id);
 			host.dispose();
@@ -160,6 +175,40 @@ function Body({ topic }) {
 	return <span>{String(source?.data.at(-1) ?? "—")}</span>;
 }
 ```
+
+`SelectedTopics` is deliberately an inline array literal here. **Do not
+memoize it** — the provider identifies its subscription by the topics' content
+(datasource id, topic name, `property`), not by the array's object identity, so
+a re-render that passes an equal-but-new array changes nothing: no wire
+traffic, no buffer reset, no consumer re-render. See
+[Data Flow → Subscription Lifecycle](Data-Flow) for the rule and why keying on
+array identity was a data-loss bug rather than only a performance one.
+
+#### Buffer depth
+
+`LocalDataSourcesProvider` keeps the last N messages per topic, where N is
+`Math.max(topic.bufferSize ?? 0, buffersSize)`. **`buffersSize` — the widget's
+own declaration — is the normal answer**; the operator is never asked for a
+buffer size, because the widget knows whether it needs history and the operator
+does not.
+
+A value persisted on the topic is a **floor**, never a cap — it may ask for
+more history than the widget declared, never less. (Dashboards saved by earlier
+builds carry `bufferSize: 1` stamped on every picked topic; resolving that with
+`||` capped every chart at a single sample.)
+
+`DatasourceTopic.bufferSize` remains on the persisted shape for two reasons: a datasource may declare a per-topic
+depth in its own topic list (as `ormi-tello` does), and configurations saved
+before the depth became derived keep their stored value. The topic picker no
+longer writes it, except when a widget's `TopicSelect` element declares an
+explicit `options.buffer` override.
+
+Depth is **not** part of the subscription's identity: changing `buffersSize` or
+a topic's `bufferSize` re-trims from the next flush tick onward and never
+re-subscribes or discards history already collected. Likewise, adding or
+removing one topic leaves every other topic's buffer untouched — the provider
+reconciles its buffer map rather than rebuilding it, so appending a series to a
+live chart does not restart the existing ones.
 
 ### Example datasources
 

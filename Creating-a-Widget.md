@@ -82,6 +82,63 @@ const uischema = {
 }
 ```
 
+#### The picker sizes itself to the choice
+
+A `TopicSelect` control renders one of three things, decided by how many
+available topics are a **direct** type match for the slot — `topic.type` in
+`accepts`, or `topic.rawType` in `acceptsRaw`:
+
+| Direct matches | What the operator gets                                         |
+| -------------- | -------------------------------------------------------------- |
+| exactly 1      | bound automatically, shown as a settled value — no interaction |
+| 2 to 6         | an inline radio list in the form, one click to bind            |
+| 0, or 7+       | the settled-value button that opens the full selection dialog  |
+
+The inline list is capped at six rows because that is about what fits under a
+field label without pushing its siblings off screen. Past six the operator is
+scanning rather than choosing, and scanning wants the dialog's search box,
+compatibility filter and property tree. Every inline list carries a
+**Browse all topics** link to that dialog, so nothing is ever only reachable
+inline.
+
+**Property matches never appear inline.** An `Odometry` reaching a `number` slot
+through `pose.pose.position.x` is compatible, but it is a different question —
+_which field?_ — and answering it needs the asynchronously-built property tree
+that only the dialog has. A one-click inline row would bind the whole message
+into a scalar slot: plausible, wrong, and silent. Those topics are counted, the
+inline control says how many are waiting behind the dialog, and the dialog is
+where they are chosen.
+
+Both the auto-select decision and the inline candidate list are taken **once**,
+from the first non-empty topic list the control sees, and are never revisited.
+Topics come and go as datasources connect, and a list that grows or reorders
+while the operator is reaching for a row is worse than a modal: the row under
+the pointer stops being the row that gets clicked. Within that frozen list,
+candidates are ordered by datasource title then topic name, never by wire order.
+Anything that arrived late is reached through the dialog, which re-reads on open.
+
+The inline list also steps aside whenever it could not honestly represent the
+slot — when the stored binding names a property, or names a topic that is not
+among the candidates. Those render as the settled-value button, because an
+unselected radio group next to a live binding is one stray click from erasing it.
+
+This is worth designing for: a widget with several narrowly-typed slots
+(`accepts: ["Image"]`, `acceptsRaw: ["sensor_msgs/msg/LaserScan"]`) configures
+itself on a single-robot workspace and picks itself on a small fleet, while a
+slot with a broad `accepts` list, or none at all, always costs a modal trip.
+Narrow your `dataRequirements` and your widget configures itself.
+
+#### Declare history depth, do not ask for it
+
+The operator is never asked how many messages to buffer — the widget declares it
+by passing `buffersSize` to `LocalDataSourcesProvider` (see the next step). The
+provider resolves the limit as `topic.bufferSize || buffersSize`, and the picker
+deliberately leaves `topic.bufferSize` unset so your declaration governs.
+
+If one slot genuinely needs a different depth from the rest of the widget, set
+`options.buffer` on that `TopicSelect` element; a positive integer is honoured
+verbatim, anything else is ignored. This should be rare.
+
 ### 4. Consume data with `useLocalDataSource`
 
 Widgets do not subscribe to a datasource object. Wrap the body in a `LocalDataSourcesProvider` (passing the selected topics) and read buffered data with `useLocalDataSource()`.

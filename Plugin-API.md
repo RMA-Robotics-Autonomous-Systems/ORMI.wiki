@@ -79,6 +79,8 @@ The complete set of hooks (from `packages/ormi-plugins/src/plugins/plugins-types
 | `JSON_FORMS_RENDERER` | filter | Register JSON Forms `{ tester, renderer }` entries |
 | `DASHBOARD_LAYOUTS_LIST` | filter | Register layout-engine definitions |
 | `MAP_LOCAL_VISUALIZERS` | filter | Register local map visualizers |
+| `TOPIC_PREVIEWS` | filter | Register live topic previews for the topics panel |
+| `TOPIC_ROUTING_CLAIMS` | filter | Claim a topic type for one of a widget's `TopicSelect` slots |
 | `TRANSFORM_TREE` | filter | Contribute to the TF transform tree |
 | `AVAILABLE_REMOTE_CALLS` | filter | All remote calls across datasources |
 | `REMOTE_CALL_DEFINITION` | filter | Schema for one remote call |

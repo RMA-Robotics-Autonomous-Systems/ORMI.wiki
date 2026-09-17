@@ -59,3 +59,27 @@ interface TemplatesProviderProps {
 ```
 
 This separation lets the same UI be backed by the server API (`/api/templates`) or by localStorage. See [Templates](Templates) for the conceptual overview.
+
+### `buildWidgetTemplate(definition, settings)`
+
+Builds the `WidgetTemplate` payload that "Save to templates" hands to
+`addTemplate`. Exported from `@workspace/ormi-core/templates`.
+
+```typescript
+function buildWidgetTemplate(
+	definition: WidgetDefinition,
+	settings?: Record<string, unknown>,
+): WidgetTemplate;
+```
+
+The definition supplies only the template's identity (`id`, `name`); the
+configured `settings` supply the widget instance, copied so the template does
+not alias live state. When `settings` is omitted the definition's own defaults
+are used.
+
+The definition itself is **never written to**. It is the single object the
+registry holds for that widget type, so assigning the template author's
+settings onto `definition.data` would make them the defaults for every widget
+of that type added afterwards, for the rest of the session. Any other code that
+builds a template payload must follow the same rule — read the definition, copy
+the instance settings, mutate neither.

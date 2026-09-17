@@ -389,6 +389,7 @@ interface DatasourceTopic {
 	type: string; // webapp data type
 	rawType: string; // datasource-native data type
 	bufferSize?: number;
+	lossless?: boolean; // consumer needs every message, not the latest
 }
 ```
 
