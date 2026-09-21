@@ -117,17 +117,54 @@ export const datasourceDefinition: DatasourceDefinition = {
 	id: "my-datasource",
 	name: "My Datasource",
 	description: "Connects to a custom system",
+	// Declare your remote, never your token — see below.
+	summaryProps: ["url"],
 	schema: {
 		type: "object",
 		properties: {
 			title: { type: "string", title: "Title" },
 			enable: { type: "boolean", title: "Enable" },
+			url: { type: "string", title: "URL" },
+			apiToken: { type: "string", title: "API token" },
 		},
 	},
-	data: { id: "", title: "My Datasource", enable: true },
+	data: {
+		id: "",
+		title: "My Datasource",
+		enable: true,
+		url: "ws://localhost:9090",
+		apiToken: "",
+	},
 	Provider: MyDataSourceProvider,
 };
 ```
+
+#### Declare your remote, never your token
+
+The add-datasource picker offers configurations the operator already set up in
+their other dashboards, and a row needs to say *which remote this is* — two
+rovers on two endpoints are otherwise indistinguishable. `summaryProps` is the
+allowlist of settings keys a row may display. **You** declare it, because only
+you know which of your fields are safe to show.
+
+- List the field that names the remote: a url, a host, a recording name.
+- **Never** list a field holding a token, password, key or any other
+  credential. Above, `apiToken` is in the schema and deliberately not in
+  `summaryProps`.
+- Omit the field entirely if your datasource has no remote to name (a
+  generator, a fixture). There is **no fallback**: declaring nothing displays
+  nothing, which is always the safe answer.
+
+A repo-wide test refuses any `summaryProps` entry whose name reads like a
+credential, and any entry that is absent from your own `data`. The same
+heuristic is deliberately **not** in the renderer: as a runtime filter it fails
+open (it works by luck until someone names a field `pw`), while as a test it
+fails closed.
+
+Values are shown as-is, joined with ` · `, truncated in CSS. A key your stored
+settings do not carry, a value that is not a string or a finite number, and an
+empty string are all skipped, so an unconfigured instance renders no summary
+line rather than a blank one.
 
 ```typescript
 // index.ts (inside the Plugin constructor)

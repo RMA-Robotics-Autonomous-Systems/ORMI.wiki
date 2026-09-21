@@ -243,7 +243,7 @@ export default class MyPlugin extends Plugin {
 
 ### Registering a Datasource Definition
 
-A `DatasourceDefinition` requires a `data` field (the default provider settings). Register it on `DATASOURCES_LIST`.
+A `DatasourceDefinition` requires a `data` field (the default provider settings). Register it on `DATASOURCES_LIST`. Declare `summaryProps` with the settings key that names your remote (a url, a host, a recording) so the reuse rows can tell two configurations apart — **never** a token, password or key; omit it and nothing from the settings blob is displayed.
 
 ```typescript
 import type { DatasourceDefinition } from "@workspace/ormi-core/datasources";
@@ -253,8 +253,14 @@ export const datasourceDefinition: DatasourceDefinition = {
 	id: "my-datasource",
 	name: "My Datasource",
 	description: "Example datasource",
-	schema: { type: "object", properties: {} },
-	data: { id: "my-datasource", title: "My Datasource", enable: true },
+	summaryProps: ["url"], // allowlist: never a token, password or key
+	schema: { type: "object", properties: { url: { type: "string" } } },
+	data: {
+		id: "my-datasource",
+		title: "My Datasource",
+		enable: true,
+		url: "ws://localhost:9090",
+	},
 	Provider: MyDataSourceProvider,
 };
 ```
@@ -375,6 +381,7 @@ interface DatasourceDefinition<T = DatasourceProviderSettings> {
 	name: string;
 	description: string;
 	titleProp?: string;
+	summaryProps?: string[]; // settings keys a reuse row may display; no fallback
 	schema: JsonSchema;
 	uischema?: UISchemaElement;
 	data: T; // required: default provider settings
@@ -425,5 +432,7 @@ function MyWidgetView(data: MySettings) {
 ```typescript
 data: { title: "Default Title", count: 0 }
 ```
+
+**Reuse a datasource configuration from another workspace** — `GET /api/datasources/known` returns `KnownDatasourceConfig[]` for the signed-in user; `useKnownDatasources()` (from `@workspace/ormi-core/datasources`, tolerates an absent provider) reads it in the add-datasource picker. Never render a value out of the settings blob.
 
 See full documentation in [Documentation](Home).

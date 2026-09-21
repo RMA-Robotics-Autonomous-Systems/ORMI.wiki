@@ -10,6 +10,7 @@ interface DatasourceDefinition<T = DatasourceProviderSettings> {
 	name: string;
 	description: string;
 	titleProp?: string;
+	summaryProps?: string[]; // settings keys a row may display (allowlist)
 	schema: JsonSchema; // JSON Schema for provider settings
 	uischema?: UISchemaElement; // optional JSON Forms layout
 	data: T; // default provider settings (required)
@@ -68,7 +69,7 @@ A transport hint declared by whoever subscribes, like `bufferSize` beside it.
 Datasources that coalesce (foxglove stashes raw frames at wire rate and emits
 latest-per-topic on a ~30 Hz drain tick) deliver the newest message per tick
 unless told otherwise. That is right for a widget showing a live value and wrong
-for one *building* something out of the stream: a survey, a recorder, an
+for one _building_ something out of the stream: a survey, a recorder, an
 analyser is wrong by exactly the messages it never saw, and nothing on screen
 says so — the result is short, not visibly coarse.
 
@@ -112,11 +113,16 @@ reconnect. Subscribe with the flag from the start if you depend on it.
 Define worker logic with `createDatasourceWorker((ctx) => impl)`. The implementation contract:
 
 ```typescript
-interface DatasourceWorkerImplementation<Settings = DatasourceProviderSettings> {
+interface DatasourceWorkerImplementation<
+	Settings = DatasourceProviderSettings,
+> {
 	init: (settings: Settings) => void | Promise<void>;
 	listTopics: () => DatasourceTopic[] | Promise<DatasourceTopic[]>;
 	subscribe: (topic: SelectedTopic) => void | Promise<void>;
-	unsubscribe: (topic: SelectedTopic, ignoreCount?: boolean) => void | Promise<void>;
+	unsubscribe: (
+		topic: SelectedTopic,
+		ignoreCount?: boolean,
+	) => void | Promise<void>;
 	executeRemoteCall: (
 		definition: RemoteCallDefinition,
 		request: unknown,
@@ -214,7 +220,9 @@ Pass a `transfer` array (the 5th argument) to move large buffers without copying
 
 ```typescript
 const buffer = new Float32Array(1_000_000);
-ctx.publish("/points", { points: buffer }, Date.now(), undefined, [buffer.buffer]);
+ctx.publish("/points", { points: buffer }, Date.now(), undefined, [
+	buffer.buffer,
+]);
 ```
 
 ### Filtering topics
@@ -239,7 +247,11 @@ the pure `resolveDatasourceEntries(datasources, definitions)`:
 
 ```typescript
 type ResolvedDatasourceEntry =
-	| { kind: "supported"; datasource: Datasource; definition: DatasourceDefinition }
+	| {
+			kind: "supported";
+			datasource: Datasource;
+			definition: DatasourceDefinition;
+	  }
 	| { kind: "unsupported"; datasource: Datasource };
 ```
 
@@ -256,6 +268,137 @@ datasources dialog, so the two can never disagree. An `unsupported` entry:
 
 The rule is never crash, never silently drop, always name what is unsupported
 and require an operator action.
+
+### Known configurations (other workspaces)
+
+The add-datasource picker offers configurations the operator already has
+elsewhere. Three pieces: a React-free identity module, a provider that reads
+them, and a list component. See
+[Datasources](Datasources#reusing-a-configuration-from-another-dashboard) for
+the product rules.
+
+#### Identity — `@workspace/ormi-core/datasources/identity`
+
+Its **own subpath**, deliberately React-, icon- and barrel-free, because a
+server route imports it: going through the datasources barrel would drag the
+dashboard barrel (and `react-grid-layout/css/styles.css`) into a server
+bundle.
+
+```typescript
+import {
+	DATASOURCE_IDENTITY_IGNORED_KEYS,
+	canonicalSettingsJson,
+	datasourceConfigKey,
+	groupKnownDatasources,
+	type KnownDatasourceConfig,
+} from "@workspace/ormi-core/datasources/identity";
+
+interface KnownDatasourceConfig {
+	key: string; // datasource_id + canonical settings
+	datasource_id: string;
+	settings: DatasourceProviderSettings; // seed-ready: id "", enable true
+	title: string; // from the most recently updated workspace
+	alternateTitles: string[]; // newest first, deduped, primary excluded
+	workspaceCount: number;
+	workspaceNames: string[]; // newest first
+	lastUsedAt: string; // max updatedAT, ISO 8601
+}
+```
+
+- `datasourceConfigKey(datasource)` — identity of a configuration:
+  `datasource_id` plus the canonical JSON of its settings with
+  `DATASOURCE_IDENTITY_IGNORED_KEYS` removed. That set is derived from the
+  `DatasourceProviderSettings` interface through an exhaustive mapped type, so
+  a base field added later is excluded without anyone remembering to.
+- `canonicalSettingsJson(settings)` — object keys sorted **recursively**,
+  arrays never sorted, `undefined` equivalent to an absent key.
+- `groupKnownDatasources(rows)` — collapses workspace rows
+  (`{ id, name, updatedAT, content }`) into one entry per configuration. It is
+  **total over garbage**: `content` outlives the build that wrote it, so a
+  null, an array, a missing `datasources` map or an entry without `settings`
+  contributes nothing and never throws.
+
+Not to be confused with `datasource-configured.ts`, which answers "has anybody
+touched this instance yet?" and keeps its own comparison and ignored-key set.
+
+#### Provider and hook
+
+```typescript
+import {
+	KnownDatasourcesProvider,
+	useKnownDatasources,
+} from "@workspace/ormi-core/datasources";
+
+<KnownDatasourcesProvider onLoad={loadKnownDatasources}>…</KnownDatasourcesProvider>;
+
+const { state, refresh } = useKnownDatasources();
+```
+
+Persistence is injected as a prop, exactly as `TemplatesProvider` takes its
+own. `state` is a **discriminated union, never a nullable array** —
+`idle | loading | ready(configs) | error` — so a consumer cannot reach
+`configs` without narrowing: "still loading" rendered as "you have none" is a
+lie the operator acts on. `refresh()` is deduplicated against an in-flight
+read and against a successful one inside a short freshness window, so the
+picker can call it on every open.
+
+`useKnownDatasources` **tolerates an absent provider**, answering `idle` and a
+no-op refresh. That is what keeps plugin pages that assemble their own shell
+(C2, EMI) rendering the picker exactly as they do today, and it is why
+`GlobalDataSourcesProvider` needed no change. It reads the context through the
+third, optional hook `createSafeContext` returns
+(`[Provider, useCtx, useCtxOptional]`); the required hook, which throws
+outside its provider, remains the default.
+
+### `summaryProps` — the allowlist of displayable settings
+
+A settings blob carries credentials (`c2-control-source` persists a bearer
+token), so **nothing out of it is ever rendered unless the definition asked for
+it by name**. `summaryProps` is that allowlist, declared by the plugin that
+owns the schema, because only it knows which of its fields are safe to show:
+
+```typescript
+export const datasourceDefinition = {
+	id: "foxglove-source",
+	name: "ROS2 Foxglove",
+	description: "Connecting to Foxglove WebSocket servers",
+	summaryProps: ["url"],
+	// …
+};
+```
+
+**There is no fallback.** Omit the field and nothing from the blob is
+displayed, which is the correct default for a datasource with no remote to name
+(a generator, a fixture). A fallback — any denylist, or a
+`/token|secret|password/i` heuristic over the keys — **fails open**:
+`missionControlUrl` and `missionControlToken` share a prefix, so it works by
+luck today and leaks silently the day a plugin names a field `pw` or `c2Auth`.
+The same heuristic survives only as a repo-wide **test**
+(`apps/web/__tests__/datasource-summary-props.test.tsx`), where it fails
+*closed* — it cannot leak anything, it only refuses a declaration an author
+should not have written. Never move it into the renderer.
+
+List only fields that say *which remote this is* — a url, a host, a recording
+name. Never a token, password or key.
+
+The values are resolved by a pure helper beside the list component:
+
+```typescript
+function resolveDatasourceSummary(
+	settings: DatasourceProviderSettings,
+	definition: DatasourceDefinition,
+): string[];
+```
+
+It reads only the declared keys, in declaration order, and skips anything it
+cannot honestly show: a key the stored settings do not carry (a configuration
+older than the field), a value that is not a `string` or a finite `number` (a
+declared key of the wrong shape is a plugin mistake, and `[object Object]`
+tells an operator nothing), and a string that is empty or only whitespace (an
+unset url must render nothing, never a blank line). Values come back verbatim
+— shortening one is the view's job, because only the view knows how much room
+it has; the known-datasource row truncates in CSS and keeps the full value in a
+`title` attribute.
 
 ### `description` is operator-facing
 

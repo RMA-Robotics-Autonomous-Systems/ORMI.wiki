@@ -210,6 +210,63 @@ removing one topic leaves every other topic's buffer untouched — the provider
 reconciles its buffer map rather than rebuilding it, so appending a series to a
 live chart does not restart the existing ones.
 
+### Reusing a configuration from another dashboard
+
+The add-datasource picker offers, above the catalogue of integrations, the
+datasource configurations the operator already set up in their **other**
+workspaces. Clicking one seeds a new instance with those settings, so a robot
+is configured once and reused.
+
+**One row per configuration, not per name.** Two instances are the same
+configuration when their `datasource_id` matches and their settings match
+with the `DatasourceProviderSettings` base fields (`id`, `title`, `enable`)
+removed — identity is what the plugin declared, never what core provides, so a
+base field added later drops out of the key automatically. The canonical form
+sorts object keys recursively and **never** sorts arrays, which are
+order-significant. The same endpoint titled differently in two dashboards is
+therefore one row: the primary title is the one from the most recently updated
+workspace and the others are listed as `also: …`.
+
+**A row shows the remote, and only because its definition named it.** Under the
+title a row prints the values of the settings keys the definition lists in
+`DatasourceDefinition.summaryProps` — the Foxglove and ROSBridge url, the
+Tello ip, the C2 Mission Control url, the EMI recording name — joined with
+` · `, truncated in CSS with the full value in a tooltip. That is how an
+operator tells two similarly-titled configurations apart. Everything else on
+the row is identity and usage: the alternates, the definition it belongs to,
+how many dashboards carry it, when it was last used and which dashboards those
+are.
+
+Nothing else out of the settings blob reaches the screen. Datasource settings
+carry credentials — `c2-control-source` persists a bearer token beside its
+Mission Control url — so the allowlist is declared by the plugin that owns the
+schema and **there is no fallback**: a definition that declares nothing shows
+nothing. A denylist or a `/token|secret/i` heuristic would fail silently the
+day a plugin names a field `pw`, and the failure is a leak rather than an
+error. See
+[`summaryProps`](Datasource-API#summaryprops--the-allowlist-of-displayable-settings).
+
+**A configuration whose plugin this build lacks is silently omitted.** That is
+the opposite of what a _restore_ does (see "Missing definitions are an expected
+state" in the [Datasource API Reference](Datasource-API)): restoring names what
+it cannot honour, because that is committed work. This surface only proposes,
+and offering a row that can only resolve to an unsupported card manufactures a
+broken panel out of a clean click. The filter is necessarily client-side — the
+registry is a client-side plugin registry and dev-only plugins are gated out of
+it at registry generation.
+
+**A configuration this dashboard already carries is marked, not hidden** — a
+disabled row with an "Already in this dashboard" badge, sorted after the
+actionable ones. "It is already here" and "nothing like it exists" are
+different answers; dropping the row reads as the configuration having been
+lost. The comparison is against **live** dashboard state, not the saved copy.
+
+The list is read on dialog open through `GET /api/datasources/known`, which is
+scoped to the session's own user. A failed read never breaks the dialog: the
+catalogue renders unchanged and a quiet retry appears. See
+[Datasource API Reference](Datasource-API) for `KnownDatasourceConfig`, the
+provider and the hook.
+
 ### Example datasources
 
 - `plugins/ormi-randoms-datasources/` — minimal worker + provider + definition.

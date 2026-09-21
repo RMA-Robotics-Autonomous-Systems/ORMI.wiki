@@ -75,4 +75,27 @@ const { widgetDefinitions, datasourceDefinitions, engineDefinitions } =
 </DashboardShell>
 ```
 
+### Provider stack
+
+The workspace page wraps the engine in the providers that inject persistence
+into core, outermost first:
+
+```tsx
+<DashboardShell dashboardType={…} loading={…} onLoad={…} onSave={…}>
+	<TemplatesProvider onLoad={…} addTemplate={…} removeTemplate={…} updateTemplate={…}>
+		<KnownDatasourcesProvider onLoad={loadKnownDatasources}>
+			<GlobalDataSourcesProvider>
+				<DashboardEngine />
+			</GlobalDataSourcesProvider>
+		</KnownDatasourcesProvider>
+	</TemplatesProvider>
+</DashboardShell>
+```
+
+`KnownDatasourcesProvider` supplies the add-datasource picker with the
+configurations the operator already has in their other workspaces
+(see [Datasource API Reference](Datasource-API#known-configurations-other-workspaces)).
+It is **optional**: a plugin page that assembles its own shell simply omits
+it, and the picker renders exactly as it does today.
+
 See [Dashboard System](Dashboard-System) for engine registration.
