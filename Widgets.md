@@ -142,6 +142,155 @@ function StatusBody(props: { topic: SelectedTopic }) {
 - **Multi-topic** widgets degrade **per series** via `getTopicHealth(topic)` (mark that one series offline) rather than gating the entire widget on the aggregate `health`.
 - **Control / publisher** widgets and **history / last-known-value** widgets should **not** blank on offline — they keep showing their buffered data or stay interactive.
 
+### Colours and Theming
+
+Widgets, datasources and core components colour themselves through the theme tokens in `packages/ui/src/styles/globals.css`, never through Tailwind palette classes (`text-green-600`, `bg-amber-500/10`, `dark:text-red-300`). A token follows light/dark and every runtime theme preset (`apps/web/themes/*.css`); a palette class follows neither, so it needs no `dark:` twin either.
+
+| Role                   | Tokens                                                                     |
+| ---------------------- | -------------------------------------------------------------------------- |
+| Surfaces and text      | `background`, `foreground`, `card`, `popover`, `muted`, `muted-foreground` |
+| Chrome                 | `border`, `ring`, `primary`, `secondary`, `accent`                         |
+| Status                 | `success`, `info`, `warning`, `destructive` (each with a `-foreground`)    |
+| Warning as text / icon | `warning-text`                                                             |
+| Categorical            | `chart-1` … `chart-5`                                                      |
+
+- **Soft status tint**: `bg-success/15 text-success`, `bg-info/15 text-info`. `warning` is a pale fill and unreadable as text on a light surface: warning-coloured text and icons use `text-warning-text`, never `text-warning`. Dark `destructive` is dim as text, so a destructive tint keeps `text-foreground` and lets an icon carry the colour.
+- **Solid destructive fill**: `bg-destructive text-white` (`destructive-foreground` equals `destructive` in light mode).
+- **Command affordance**: the "command a robot" (publish) marker uses the warning tokens by decision, so a preset recolours it together with every other warning. It stays visually distinct from the neutral display affordance.
+- **Canvas, WebGL, Three.js, SVG attributes, chart libraries** cannot read a class. Read the tokens through `useThemeColors` from `@workspace/ui/hooks/use-theme-colors`, which resolves CSS variables to `#rrggbb` / `rgba(...)` and re-renders on both a light/dark toggle and a preset change:
+
+```typescript
+import { useThemeColors } from "@workspace/ui/hooks/use-theme-colors";
+
+const colors = useThemeColors({
+	bg: "--card",
+	text: "--foreground",
+	grid: "--border",
+});
+// Values are "" on the server and during hydration: apply a fallback where it matters.
+ctx.fillStyle = colors.bg || "#ffffff";
+```
+
+Inline styles read the raw variable, `var(--destructive)`, never `var(--color-destructive)` (the `--color-*` aliases are not emitted at runtime).
+
+**Exception: data-encoding colours stay fixed.** A colour that carries data meaning (axis colours, per-series colours, recorded vs replayed) is part of the data, not the chrome, and does not change with the theme.
+
+#### Preset token contract
+
+A preset is plain CSS injected at runtime into `<style id="dynamic-theme-preset">`, after the app stylesheet and outside any layer. It never passes through Tailwind, so beyond the colours above it can only change what is exposed as a runtime variable. These are those variables, declared with their defaults on `:root` in `globals.css` (the comment block there is the reference). A preset writes them on `:root` / `.dark`, never on a descendant: some tokens are derived from others where they are declared, and an override set lower in the tree does not reach the derived value.
+
+| Token                    | Default                                       | Controls                                                                                                                |
+| ------------------------ | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `--font-body`            | Inter (`--font-inter`), then the system stack | Body text, Tailwind `font-sans`, canvas chart labels                                                                    |
+| `--font-display`         | unset: headings inherit                       | h1 to h4, card/dialog/sheet titles, Tailwind `font-heading` (falls back to `--font-body`)                               |
+| `--font-code`            | Tailwind's monospace stack                    | Tailwind `font-mono`                                                                                                    |
+| `--heading-weight`       | unset: inherits                               | `font-weight` of h1 to h4 (`--title-weight` wins on dialog, sheet and alert-dialog titles, which are h2s)                    |
+| `--title-weight`         | `600`                                         | `font-weight` of card, dialog, sheet and alert-dialog titles. `400` for a single-weight display face, or bold is synthesised |
+| `--heading-tracking`     | unset: inherits (`normal` at the root)        | `letter-spacing` of headings and title slots                                                                            |
+| `--heading-transform`    | unset: inherits (`none` at the root)          | `text-transform` of headings and title slots                                                                            |
+| `--font-label`           | unset: inherits (the body face)               | `font-family` of panel tab titles, table heads (and their sort buttons), badges                                             |
+| `--label-weight`         | unset: each keeps its own `500`               | `font-weight` of panel tab titles, table heads, badges                                                                  |
+| `--label-tracking`       | unset: inherits                               | `letter-spacing` of panel tab titles, table heads, badges                                                               |
+| `--label-transform`      | unset: inherits                               | `text-transform` of panel tab titles, table heads, badges                                                               |
+| `--tab-title-color`      | `var(--muted-foreground)`                     | Titles of inactive panel tabs                                                                                           |
+| `--tab-title-active-color` | `var(--foreground)`                         | Title of the active tab, which is the panel's title. A dark cockpit mutes both                                          |
+| `--radius`               | `0.5rem`                                      | Base radius. Every Tailwind step (bare `rounded`, `rounded-xs` to `4xl`) is a multiple of it, so `0` squares them all       |
+| `--radius-pill`          | `rounded-full`'s value                        | Switch track and thumb, slider track and thumb, progress bar. `0` squares them; radios and avatars stay round               |
+| `--border-width`         | `1px`                                         | Bare `border`, `border-x/y/t/r/b/l`, `divide-*`, panel strip controls, splitter lines. `border-2` etc. keep their width |
+| `--elevation-xs` … `2xl` | Tailwind's own shadow values                  | `shadow-xs` … `shadow-2xl` (bare `shadow` = `sm`)                                                                       |
+| `--elevation-field`      | `var(--elevation-xs)`                         | Inputs, textareas, select triggers (`shadow-field`). An inset shadow presses fields in                                  |
+| `--elevation-overlay`    | `var(--elevation-md)`                         | Popovers, menus, select lists, hover cards, dialogs, sheets (`shadow-overlay`)                                          |
+| `--elevation-pressed`    | `var(--elevation-xs)`                         | A shadowed button while pressed, an outline toggle while on (`shadow-pressed`)                                          |
+| `--pressed-offset`       | `0px`                                         | How far that pressed face moves right and down (`translate`), into its shadow                                               |
+| `--elevation-well`       | `0 0 #0000`                                   | Tabs list, slider track, a flat toggle or toggle-group item while on (`shadow-well`)                                    |
+| `--elevation-thumb`      | `0 0 #0000`                                   | Switch thumb (`shadow-thumb`). The slider thumb is `shadow-sm` and follows the scale                                    |
+| `--surface-border-color` | `var(--border)`                               | Border colour of cards, popovers, menus, select lists, hover cards, dialogs, sheets (`border-surface-border`)           |
+| `--field-border-color`   | `var(--input)`                                | Border colour of inputs, textareas, select triggers, checkboxes, radios, outline buttons and toggles                    |
+| `--field-background`     | transparent; `--input` at 30% in dark         | Fill of inputs, textareas, select triggers, checkboxes, radios (`bg-field`)                                             |
+| `--action-border-color`  | `transparent`                                 | Edge of filled buttons (default, secondary, destructive), `--border-width` wide. An inset outline: no size change           |
+| `--motion-duration`      | `150ms`                                       | Default transition duration (bare `transition*`; an explicit `duration-*` keeps its own) and panel chrome transitions   |
+| `--surface-texture`      | `none`                                        | A `background-image` behind the whole page, fixed. Shows in the gutters; panels keep a solid background                 |
+| `--content-surface`      | `transparent`                                 | Fill of page-level content with no panel around it: the workspace list table, the plugins list (`bg-content-surface`)   |
+| `--frame-gutter`         | `6px`                                         | Space between panels, the panel area's outer margin, and the navbar's horizontal inset                                  |
+| `--frame-outline`        | `0px`                                         | A border around the whole panel area                                                                                    |
+| `--panel-radius`         | `var(--radius)`                               | Panel corner radius                                                                                                     |
+| `--panel-border-width`   | `1px`                                         | Panel border, tab strip baseline, navbar bottom edge                                                                    |
+| `--panel-border-color`   | `var(--border)`                               | Colour of those, and of `--frame-outline`                                                                               |
+| `--panel-elevation`      | `var(--elevation-sm)`                         | Panel shadow, and the navbar's unless `--navbar-elevation` is set. An inset part paints under the content               |
+| `--panel-inner-shadow`   | `0 0 #0000`                                   | An inset shadow painted over the panel content (a layer that takes no pointer events): the moulded rim and shade        |
+| `--panel-background`     | `var(--card)`                                 | Panel body and the active tab, which joins it                                                                           |
+| `--tabstrip-background`  | `transparent` (the panel shows through)       | The strip behind inactive tabs                                                                                          |
+| `--splitter-line`        | `transparent`                                 | A line in the middle of the gutter between two panels                                                                   |
+| `--tabstrip-inset`       | `3px`                                         | Space between the tabs and the panel's inner edge (top and sides). `0` puts the active tab flush (tiled)                    |
+| `--radius-inner`         | derived, not set by presets                   | Tab buttons and strip controls: panel radius minus border minus `--tabstrip-inset`, so the corners are concentric           |
+| `--scene-grid-line`      | `--border` mixed into the panel background    | Minor lines of the 3D viewers' ground grid. Mixed against an opaque colour: Three.js drops alpha                         |
+| `--scene-grid-section`   | `--muted-foreground` at 45% over the panel    | Major (section) lines of that grid                                                                                      |
+| `--scene-background`     | `transparent` (the panel shows through)       | What the 3D viewers clear to. Translucent is mixed over `--panel-background`; fully transparent stays transparent       |
+| `--navbar-background`    | `transparent` (the page shows through)        | The navbar's fill                                                                                                       |
+| `--navbar-elevation`     | `var(--panel-elevation)`                      | The navbar's shadow. Its inset parts show: the bar's content does not cover them                                        |
+| `--navbar-radius`        | `0px`                                         | The navbar's corner radius                                                                                              |
+| `--navbar-inset`         | `0px`                                         | Space between the navbar and the viewport's top, left and right edges. Above 0 the bar is a panel of its own            |
+
+**Bundled faces.** Robots run in the field without internet, so a preset never imports a web font: it names one of the faces the app ships (`apps/web/app/layout.tsx`, files in `apps/web/assets/fonts`, OFL licences beside them) in `--font-body`, `--font-display` or `--font-code`. Only Inter is preloaded; any other face is downloaded from the app itself the first time text is set in it, so a face no preset names costs nothing but its `@font-face` rule.
+
+| Variable                | Face                             | For                                  |
+| ----------------------- | -------------------------------- | ------------------------------------ |
+| `--font-inter`          | Inter, variable                  | The default body face                |
+| `--font-calsans`        | Cal Sans SemiBold                | Display                              |
+| `--font-jetbrains-mono` | JetBrains Mono, variable 100-800 | Terminal, tactical, `--font-code`    |
+| `--font-space-grotesk`  | Space Grotesk, variable 300-700  | Grotesk (brutalism)                  |
+| `--font-chakra-petch`   | Chakra Petch 400, 500, 600, 700  | Squared techno (cyberpunk)           |
+| `--font-nunito-sans`    | Nunito Sans, variable 200-1000   | Humanist sans (Nordic)               |
+| `--font-righteous`      | Righteous 400                    | Geometric display (Memphis)          |
+
+Each variable is the face followed by a fallback; end the stack with a generic family anyway, `--font-code: var(--font-jetbrains-mono), monospace`. Latin subset only.
+
+Rules a preset author has to know:
+
+- **Tokens only.** A preset has no selector besides `:root` and `.dark` (`apps/web/__tests__/theme-presets.test.ts` fails otherwise). Something a movement needs that no token reaches is a missing token: add it to `globals.css` with a default that reproduces the stock look.
+- **Lengths** (`--border-width`, `--frame-gutter`, `--frame-outline`, `--panel-radius`, `--panel-border-width`, `--navbar-radius`, `--navbar-inset`, `--tabstrip-inset`, `--pressed-offset`) are registered as `<length>`, so `0` and `0px` both work. **Durations** are not: write `0ms`, never `0`.
+- **A token that has a dark default** (`--field-background`) is overridden in both modes by a preset's `:root`: the preset comes later and ties on specificity. Restate it in `.dark` when the two modes need different values.
+- **`--elevation-*` never takes `none`.** Tailwind composes them with the focus ring into one `box-shadow` list, and `none` inside a list invalidates the whole property, focus ring included. Use `0 0 #0000`. `--panel-elevation`, `--navbar-elevation` and `--panel-inner-shadow` are used on their own, so `none` is fine there. Shadow colour utilities (`shadow-red-500`) do not tint the routed scale.
+- **Reduced motion wins.** Under `prefers-reduced-motion: reduce`, `--motion-duration` is forced to `0ms` whatever the preset says.
+- **Explicit utilities win over typography tokens.** The heading and label tokens are applied in `@layer base`, so a component that says `uppercase` or `tracking-tight` keeps it.
+
+**Floating or tiled panels.** The two layouts fall out of the frame values; nothing branches on a mode. The gutter is split in two halves (one around the panel area, one around each panel) and the splitters lie over the seam between panels instead of taking room, so edges line up for any gutter, including zero.
+
+```css
+/* Floating (the default): gutter > 0, a border and a shadow per panel. */
+:root {
+	--frame-gutter: 6px;
+}
+
+/* Tiled: panels share single lines, like a table. */
+:root {
+	--frame-gutter: 0;
+	--panel-radius: 0;
+	--panel-border-width: 0;
+	--panel-elevation: none;
+	--splitter-line: var(--border);
+	--frame-outline: 1px;
+	/* With no borders, the strip colour is what separates tabs from content. */
+	--tabstrip-background: var(--muted);
+}
+```
+
+**Moulded panels and a floating navbar.** A panel's own inset shadow is painted under its tab strip and widget, which are opaque, so an inset part of `--panel-elevation` never shows. `--panel-inner-shadow` is drawn by a layer over the panel (`.flexlayout__tabset::after` in ormi-core's `flex-layout-theme.css`): above the widget, below FlexLayout's splitters, drag outlines, drawers and menus, and transparent to the pointer. Each widget is its own stacking context (`isolation: isolate` on `.flexlayout__tab`), so a widget's own `z-index` cannot rise above the layer or above a drawer. The navbar becomes a panel of its own when `--navbar-inset` is above 0: a margin on the top and sides, the panel border on every side, and inline padding reduced by the inset, so its content stays on the panel edge while the inset plus the border fits in the gutter. At `--navbar-inset: var(--frame-gutter)` the bar's edges are the panels' edges. Every page under the bar gives it the extra height: the workspace dashboard by itself (the body is a flex column), a plugin page's dashboard by subtracting `--navbar-inset` along with the bar's `3rem`. The body is `display: flow-root`, so the bar's top margin stays inside it instead of collapsing through and pushing a full-height page down by the inset.
+
+```css
+:root {
+	/* The lifted part around the panel, the rim and shade over its content. */
+	--panel-elevation: 2px 3px 7px -2px oklch(0.45 0.08 285 / 0.22);
+	--panel-inner-shadow:
+		inset -2px -3px 5px oklch(0.45 0.08 285 / 0.12),
+		inset 2px 2px 3px oklch(1 0 0 / 0.4);
+	/* A floating navbar, aligned with the panels. */
+	--navbar-inset: var(--frame-gutter);
+	--navbar-radius: var(--panel-radius);
+	--navbar-background: var(--card);
+}
+```
+
 ### Extensibility Hook
 
 `extensibilityHook` allows post-registration mutation of the definition using `pluginsManager`.
