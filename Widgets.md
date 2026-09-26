@@ -208,7 +208,15 @@ A preset is plain CSS injected at runtime into `<style id="dynamic-theme-preset"
 | `--field-border-color`   | `var(--input)`                                | Border colour of inputs, textareas, select triggers, checkboxes, radios, outline buttons and toggles                    |
 | `--field-background`     | transparent; `--input` at 30% in dark         | Fill of inputs, textareas, select triggers, checkboxes, radios (`bg-field`)                                             |
 | `--action-border-color`  | `transparent`                                 | Edge of filled buttons (default, secondary, destructive), `--border-width` wide. An inset outline: no size change           |
-| `--motion-duration`      | `150ms`                                       | Default transition duration (bare `transition*`; an explicit `duration-*` keeps its own) and panel chrome transitions   |
+| `--motion-duration`      | `120ms`                                       | The motion knob: the fast step. Every other step derives from it, so `0ms` switches all motion off                     |
+| `--motion-fast`          | `var(--motion-duration)`                      | Presses, toggles, hovers, focus rings; bare `transition*` utilities and panel chrome transitions                        |
+| `--motion-base`          | 1.5 × `--motion-duration` (180ms)             | Overlays entering (dialog, sheet, popover, menus, select list, hover card, tooltip), tab changes, accordions            |
+| `--motion-layout`        | 1.8 × `--motion-duration` (216ms)             | Panel and layout motion                                                                                                 |
+| `--motion-exit`          | derived: 0.75 × `--motion-base`               | Overlays leaving, so a close is quicker than an open. Set the base, not this                                            |
+| `--motion-ease`          | `cubic-bezier(0.2, 0, 0, 1)`                  | Transitions and exits: a decisive ease-out. Tailwind's default timing function                                          |
+| `--motion-ease-emphasis` | `cubic-bezier(0.16, 1.1, 0.3, 1)`             | Overlays entering. A second y control point above 1 overshoots; sheets never do                                         |
+| `--motion-distance`      | `4px`                                         | How far an anchored overlay travels in from the side it opens on                                                        |
+| `--motion-scale`         | `0.98`                                        | The scale an overlay enters from and leaves to. `1` turns the zoom off                                                  |
 | `--surface-texture`      | `none`                                        | A `background-image` behind the whole page, fixed. Shows in the gutters; panels keep a solid background                 |
 | `--content-surface`      | `transparent`                                 | Fill of page-level content with no panel around it: the workspace list table, the plugins list (`bg-content-surface`)   |
 | `--frame-gutter`         | `6px`                                         | Space between panels, the panel area's outer margin, and the navbar's horizontal inset                                  |
@@ -251,7 +259,8 @@ Rules a preset author has to know:
 - **Lengths** (`--border-width`, `--frame-gutter`, `--frame-outline`, `--panel-radius`, `--panel-border-width`, `--navbar-radius`, `--navbar-inset`, `--tabstrip-inset`, `--pressed-offset`) are registered as `<length>`, so `0` and `0px` both work. **Durations** are not: write `0ms`, never `0`.
 - **A token that has a dark default** (`--field-background`) is overridden in both modes by a preset's `:root`: the preset comes later and ties on specificity. Restate it in `.dark` when the two modes need different values.
 - **`--elevation-*` never takes `none`.** Tailwind composes them with the focus ring into one `box-shadow` list, and `none` inside a list invalidates the whole property, focus ring included. Use `0 0 #0000`. `--panel-elevation`, `--navbar-elevation` and `--panel-inner-shadow` are used on their own, so `none` is fine there. Shadow colour utilities (`shadow-red-500`) do not tint the routed scale.
-- **Reduced motion wins.** Under `prefers-reduced-motion: reduce`, `--motion-duration` is forced to `0ms` whatever the preset says.
+- **Reduced motion wins.** Under `prefers-reduced-motion: reduce`, every duration step (`--motion-duration`, `-fast`, `-base`, `-layout`, `-exit`) is forced to `0ms` whatever the preset says.
+- **Motion is the UI's, never the data's.** The tokens time the UI's own state changes: presses, toggles, overlays, tabs, accordions. A reading, a value or a live badge changes instantly and is never tweened; nothing loops; every transition is CSS, so a second click interrupts it and never waits. Keep every step at or under 300ms (`apps/web/__tests__/theme-motion.test.ts`). Overlays get their shape from the `motion-pop` utility and their timing from `animate-in` / `animate-out`, which read the tokens; an explicit `duration-*` / `ease-*` on an element opts it out of the shared rhythm and out of reduced motion, so use `duration-(--motion-base)` instead of a number.
 - **Explicit utilities win over typography tokens.** The heading and label tokens are applied in `@layer base`, so a component that says `uppercase` or `tracking-tight` keeps it.
 
 **Floating or tiled panels.** The two layouts fall out of the frame values; nothing branches on a mode. The gutter is split in two halves (one around the panel area, one around each panel) and the splitters lie over the seam between panels instead of taking room, so edges line up for any gutter, including zero.
@@ -290,6 +299,18 @@ Rules a preset author has to know:
 	--navbar-background: var(--card);
 }
 ```
+
+#### Panel motion
+
+When the FlexLayout dashboard's layout changes (a widget routed in from a topic click or added from the catalogue, a split, a panel closed, maximise and restore, a tab dragged to another tabset), every panel that moved or resized plays from where it was to where it is, over `--motion-layout` with `--motion-ease`. It applies to every FlexLayout surface: workspaces and the plugin pages (C2 mission control, EMI cockpit), which render the same engine. Code: `panel-motion.ts` (pure plan and geometry, unit-tested), `panel-motion-controller.ts` (the DOM half) and `hooks/usePanelMotion.tsx` in ormi-core's `dashboard/components/flex-layout/`.
+
+- **FLIP on the real elements, never the View Transitions API.** A view transition snapshots the page and freezes every canvas and live value for its length. Here the panels themselves move, so a 3D scene, a map or a chart keeps rendering throughout.
+- **Only `transform`, `opacity` and `clip-path` are animated, never `width` / `height`.** A widget is laid out once, at its final size. A panel that grows is revealed by a clip on its trailing edges; its top-left corner (where the title is) carries it, by a translate. A panel that shrinks takes its new size at once and slides its corner over. Content is never scaled out of shape; the only scale is the arrival one (a new panel fades in from about 0.96, anchored on the edge it split from).
+- **A splitter never animates.** Splitter drags commit `ADJUST_WEIGHTS`, which is not a motion action, so a panel always lands where it was dropped. A window resize ends any running motion and starts none, and so does any pointer press inside the dashboard.
+- **Interruptible.** A change during a motion starts from where each panel is on screen at that instant.
+- **Off means off.** At `0ms` (amber, tactical, and everyone under `prefers-reduced-motion: reduce`) nothing is measured or animated: the cost of a layout change is one computed-style read.
+- **It never feeds FlexLayout a moving rect.** FlexLayout measures its tabsets with `getBoundingClientRect` in layout effects and positions every widget from the result, so any FlexLayout re-render during a motion detaches the animations for the length of that commit and reattaches them before paint. The first frame after the change is held at the start pose (that frame is the widgets' own reflow, 150 ms for a maximised 3D scene on a dev build), so the motion is seen in full.
+- **Stacking.** While a panel moves, its container is lifted above its content with a see-through body (`.ormi-panel-motion` in `flex-layout-theme.css`), because a transform would otherwise trap the `--panel-inner-shadow` layer under the widget. Rows stop clipping for the same length of time, so a panel translated out of its row keeps its frame.
 
 ### Extensibility Hook
 
