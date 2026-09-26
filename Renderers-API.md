@@ -70,6 +70,7 @@ this.addFilter(PluginsHooks.JSON_FORMS_RENDERER, {
 export const coreRenderer: JsonFormsRendererRegistryEntry[] = [
 	{ tester: topicSelectTester, renderer: TopicSelectRenderer },
 	{ tester: frameSelectTester, renderer: FrameSelectRenderer },
+	{ tester: datasourceSelectTester, renderer: DatasourceSelectRenderer },
 ];
 ```
 

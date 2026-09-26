@@ -39,6 +39,68 @@ export function MyWidgetDefinition(): WidgetDefinition<{ title: string }> {
 | `TopicSelect` | Select topic with type filtering | `{ type: "TopicSelect", scope: "#/properties/topic", options: { dataRequirements: { accepts: ["number"] } } }` |
 | `FrameSelect` | Select coordinate frame          | `{ type: "FrameSelect", scope: "#/properties/frameId" }`                                                       |
 
+#### Datasource pick-list
+
+A setting that pins the widget to one configured datasource stores that
+datasource's **instance id** (`datasource_<uuid>`). Declare it with
+`datasourceSelectProperty` (`@workspace/utils`) instead of a bare string:
+
+```typescript
+import { datasourceSelectProperty } from "@workspace/utils";
+
+properties: {
+	datasource_id: datasourceSelectProperty({
+		title: "C2 datasource",
+		definitionIds: "c2-control-source", // omit to offer every datasource
+		autoLabel: "Automatic (any C2 datasource)", // omit when a concrete datasource is required
+	}),
+}
+```
+
+The property stays a plain `type: "string"` carrying a `datasourceSelect`
+marker; core's datasource-select control (`coreRenderer`) renders every marked
+control as a pick-list of datasource titles with their type, at any depth
+(array item details included). Behaviour an author can rely on:
+
+- **The list is read when the dialog renders**, from the dashboard's
+  configured datasources, so it is always the live one.
+- **The stored value is unchanged**: the instance id, or `""` for the
+  automatic option.
+- **A stored id that no longer resolves is kept and named**, never cleared:
+  "Missing datasource (<id>)" when nothing configured carries it,
+  "Incompatible datasource (<title>)" when it names a datasource of a type the
+  field does not accept. It stays selected until the operator picks another.
+- **Validation never depends on what is configured**: there is no `oneOf` or
+  `enum`, so a stale id never fails the dialog.
+
+Never build a datasource list into the schema (from an `extensibilityHook` or
+anywhere else at registry time): `DashboardShell` resolves the registry before
+`GlobalDataSourcesProvider`, its child, has registered `AVAILABLE_DATASOURCES`,
+so such a list is a snapshot of an empty dashboard. That is why every such
+pick-list used to open as a free-text box.
+
+A `TopicSelect` shows its label and the picker only. What the slot accepts
+(`dataRequirements.accepts` + `acceptsRaw`) is not drawn under the control; it
+is the label's `title` ("Accepts: number"), one hover away.
+
+#### Array fields
+
+Every array property renders through one renderer, the array list
+(`@workspace/ormi-jsonforms`, `layouts/array-list/`), whatever its items: a
+card per row for object items, a compact input per row for scalar items. The
+only exception is an enum array with `uniqueItems`, which is a multi-select and
+renders as checkboxes. See [Renderers](Renderers#array-fields) for the options.
+Two things to get right in a definition:
+
+- **Name the array for its rows.** The array's `title` is the list heading and
+  its singular is the row noun: `"Series"` gives "Add series", "No series." and
+  "Series 2"; `"Point Cloud Layers"` gives "Add point cloud layer".
+- **Give rows a name or a topic.** A row heading is the row's `name` / `label` /
+  `title` (unless it still equals the schema `default`), else its bound topic,
+  else "Series 2". A row with neither is told apart only by position. Where a
+  different property identifies a row (a teleop axis), declare it with
+  `options.elementLabelProp`.
+
 #### Auto-selection
 
 Both pickers bind themselves when there is only one possible answer, so a widget
@@ -217,6 +279,7 @@ A preset is plain CSS injected at runtime into `<style id="dynamic-theme-preset"
 | `--motion-ease-emphasis` | `cubic-bezier(0.16, 1.1, 0.3, 1)`             | Overlays entering. A second y control point above 1 overshoots; sheets never do                                         |
 | `--motion-distance`      | `4px`                                         | How far an anchored overlay travels in from the side it opens on                                                        |
 | `--motion-scale`         | `0.98`                                        | The scale an overlay enters from and leaves to. `1` turns the zoom off                                                  |
+| `--press-scale`          | `0.98`                                        | The scale a button or toggle takes while held (`scale`, no layout change). `1` turns the give off; 1 under reduced motion |
 | `--surface-texture`      | `none`                                        | A `background-image` behind the whole page, fixed. Shows in the gutters; panels keep a solid background                 |
 | `--content-surface`      | `transparent`                                 | Fill of page-level content with no panel around it: the workspace list table, the plugins list (`bg-content-surface`)   |
 | `--frame-gutter`         | `6px`                                         | Space between panels, the panel area's outer margin, and the navbar's horizontal inset                                  |
@@ -260,7 +323,7 @@ Rules a preset author has to know:
 - **A token that has a dark default** (`--field-background`) is overridden in both modes by a preset's `:root`: the preset comes later and ties on specificity. Restate it in `.dark` when the two modes need different values.
 - **`--elevation-*` never takes `none`.** Tailwind composes them with the focus ring into one `box-shadow` list, and `none` inside a list invalidates the whole property, focus ring included. Use `0 0 #0000`. `--panel-elevation`, `--navbar-elevation` and `--panel-inner-shadow` are used on their own, so `none` is fine there. Shadow colour utilities (`shadow-red-500`) do not tint the routed scale.
 - **Reduced motion wins.** Under `prefers-reduced-motion: reduce`, every duration step (`--motion-duration`, `-fast`, `-base`, `-layout`, `-exit`) is forced to `0ms` whatever the preset says.
-- **Motion is the UI's, never the data's.** The tokens time the UI's own state changes: presses, toggles, overlays, tabs, accordions. A reading, a value or a live badge changes instantly and is never tweened; nothing loops; every transition is CSS, so a second click interrupts it and never waits. Keep every step at or under 300ms (`apps/web/__tests__/theme-motion.test.ts`). Overlays get their shape from the `motion-pop` utility and their timing from `animate-in` / `animate-out`, which read the tokens; an explicit `duration-*` / `ease-*` on an element opts it out of the shared rhythm and out of reduced motion, so use `duration-(--motion-base)` instead of a number.
+- **Motion is the UI's, never the data's.** The tokens time the UI's own state changes: presses, toggles, overlays, tabs, accordions. A reading, a value or a live badge changes instantly and is never tweened; nothing loops; every transition is CSS, so a second click interrupts it and never waits. Keep every step at or under 300ms (`apps/web/__tests__/theme-motion.test.ts`). Overlays get their shape from the `motion-pop` utility and their timing from `animate-in` / `animate-out`, which read the tokens; an explicit `duration-*` / `ease-*` on an element opts it out of the shared rhythm and out of reduced motion, so use `duration-(--motion-base)` instead of a number. Built on the tokens: `motion-page-in` (a document page entering; never on anything that wraps live widgets), `motion-collapse` (`CollapsibleContent animated`, opt-in), `nav-current` (the navbar's active-page underline, on `aria-current`), and the sliding active indicator of `TabsList` and a single-select `ToggleGroup`. `Progress` does not animate unless the caller passes `animated`. Motion driven from JavaScript (dnd-kit) reads the tokens through `useMotionTiming` (`@workspace/ui/hooks/use-motion-timing`).
 - **Explicit utilities win over typography tokens.** The heading and label tokens are applied in `@layer base`, so a component that says `uppercase` or `tracking-tight` keeps it.
 
 **Floating or tiled panels.** The two layouts fall out of the frame values; nothing branches on a mode. The gutter is split in two halves (one around the panel area, one around each panel) and the splitters lie over the seam between panels instead of taking room, so edges line up for any gutter, including zero.
@@ -312,9 +375,30 @@ When the FlexLayout dashboard's layout changes (a widget routed in from a topic 
 - **It never feeds FlexLayout a moving rect.** FlexLayout measures its tabsets with `getBoundingClientRect` in layout effects and positions every widget from the result, so any FlexLayout re-render during a motion detaches the animations for the length of that commit and reattaches them before paint. The first frame after the change is held at the start pose (that frame is the widgets' own reflow, 150 ms for a maximised 3D scene on a dev build), so the motion is seen in full.
 - **Stacking.** While a panel moves, its container is lifted above its content with a see-through body (`.ormi-panel-motion` in `flex-layout-theme.css`), because a transform would otherwise trap the `--panel-inner-shadow` layer under the widget. Rows stop clipping for the same length of time, so a panel translated out of its row keeps its frame.
 
+#### Tab strip indicator
+
+When the selected tab of a FlexLayout tabset changes, the active-tab shape (the folder tab cut from the panel) slides from the old tab to the new one over `--motion-base` with `--motion-ease`, instead of one tab going dark and another lighting up. Code: `tab-indicator.ts` (pure plan and matrix read-back, unit-tested) and `tab-indicator-motion.ts` (the DOM half), wired through `hooks/usePanelMotion.tsx`.
+
+- **At rest nothing is measured.** The selected button draws the folder shape itself (`.flexlayout__tab_button--selected`), so the join to the panel never depends on a measurement. Only while the selection changes does the tab container carry `data-ormi-tab-slide`: its `::before` draws the same shape (`--tab-active-background`, `--panel-border-color`, `--radius-inner`), parked on the new tab, and is played from the old one by `transform` alone (`translateX` + `scaleX`). The baseline gap under the active tab slides with it.
+- **Only a click slides.** It starts from FlexLayout's `SELECT_TAB`. A tab drag is an HTML5 drag, which never selects by click; a `dragstart`, a press on a splitter or any layout change ends a running slide at once.
+- **Interruptible.** A second click starts from where the shape is on screen.
+- **Tab buttons fade colour and focus ring only**, never background or border: a fade on top of the slide would draw the shape twice. A selection changed without a click (a tab moved, a panel closed) swaps the shape instantly.
+- **Off means off.** At `0ms` (amber, tactical, reduced motion) nothing is measured or animated.
+
+#### Next-step cue
+
+The one sanctioned loop in the chrome: the control that is the operator's next step while a dashboard is being set up. The navbar `Datasources` button while none is configured, the launcher `+` while the dashboard is empty, and the save button while there are unsaved changes (only once a datasource and a widget exist; `shouldSaveCallAttention`). All three use one class, `ATTENTION_CLASS` (`packages/ormi-core/src/dashboard/components/attention.ts`): a static half (full opacity, a `ring-primary/60` ring) that is the signal, and a halo-and-swell over the shared `pulse-bg` / `pulse-scale` keyframes behind `motion-safe:`, so reduced motion keeps the ring and drops the movement. It runs only while that state holds and stops when the step is taken. Never spell it as an inline `style`: that cannot be themed or turned off.
+
 ### Extensibility Hook
 
 `extensibilityHook` allows post-registration mutation of the definition using `pluginsManager`.
+
+It runs while `DashboardShell` renders, which is before the dashboard's own
+providers (datasources, topics) have registered anything, and it is not re-run
+when they do. Use it for registry-level extension only (another plugin's map
+types, for example), never to read dashboard state: a choice over a live list
+belongs in a renderer that reads the list at render time (see
+[Datasource pick-list](#datasource-pick-list)).
 
 ```typescript
 extensibilityHook: (definition, pluginsManager) => {
