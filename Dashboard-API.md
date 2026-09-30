@@ -52,6 +52,23 @@ const { widgetDefinitions, datasourceDefinitions, engineDefinitions } =
 	useDashboardRegistry();
 ```
 
+The registry is resolved during the shell's render, and it is re-resolved
+whenever a filter is added to or removed from one of the hooks it reads
+(`WIDGETS_LIST`, `WIDGET_LIST_WITH_DATASOURCE`, `AVAILABLE_DATASOURCES`,
+`DATASOURCES_LIST`, `DASHBOARD_LAYOUTS_LIST`). That is what applies the
+datasource gate `GlobalDataSourcesProvider` registers from inside the shell:
+the first render offers the ungated list, and the gate's registration
+re-renders the shell into the gated one before the operator can open the
+picker. A plugin page still holds the shell's `loading` until its own
+`WIDGETS_LIST` filter is in place, because the FLEX engine caches each panel's
+element from the first render that resolves it. A plugin page that starts with
+no datasource must also keep its panels past the gate, which returns `[]`
+while no datasource is configured: a filter at `Infinity` priority appends the
+panels the gate removed (`plugins/ormi-c2-control/src/page/page-panels.ts`),
+and a page that places another plugin's widget captures its definition just
+before the gate and restores it after
+(`plugins/teodor-emi-extension/src/page/cockpit-panels.ts`).
+
 ### Persistence Contract
 
 ```typescript

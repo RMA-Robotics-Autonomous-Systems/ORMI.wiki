@@ -74,10 +74,12 @@ control as a pick-list of datasource titles with their type, at any depth
   `enum`, so a stale id never fails the dialog.
 
 Never build a datasource list into the schema (from an `extensibilityHook` or
-anywhere else at registry time): `DashboardShell` resolves the registry before
-`GlobalDataSourcesProvider`, its child, has registered `AVAILABLE_DATASOURCES`,
-so such a list is a snapshot of an empty dashboard. That is why every such
-pick-list used to open as a free-text box.
+anywhere else at registry time): `DashboardShell` first resolves the registry
+before `GlobalDataSourcesProvider`, its child, has registered
+`AVAILABLE_DATASOURCES`, so such a list starts as a snapshot of an empty
+dashboard (that is why every such pick-list used to open as a free-text box),
+and a list in the schema makes validation depend on what happens to be
+configured.
 
 A `TopicSelect` shows its label and the picker only. What the slot accepts
 (`dataRequirements.accepts` + `acceptsRaw`) is not drawn under the control; it
@@ -393,9 +395,10 @@ The one sanctioned loop in the chrome: the control that is the operator's next s
 
 `extensibilityHook` allows post-registration mutation of the definition using `pluginsManager`.
 
-It runs while `DashboardShell` renders, which is before the dashboard's own
-providers (datasources, topics) have registered anything, and it is not re-run
-when they do. Use it for registry-level extension only (another plugin's map
+It runs while `DashboardShell` renders. The first run is before the
+dashboard's own providers (datasources, topics) have registered anything; the
+shell re-runs it when a registry filter registers, but never on topic or
+datasource state as such. Use it for registry-level extension only (another plugin's map
 types, for example), never to read dashboard state: a choice over a live list
 belongs in a renderer that reads the list at render time (see
 [Datasource pick-list](#datasource-pick-list)).

@@ -114,6 +114,8 @@ class PluginsManager {
 	applyFilterAsync<T>(hook: string | PluginsHooks, ...args: any): Promise<T>;
 	addFilter(hook: string | PluginsHooks, filter: PluginFilter): void;
 	removeFilter(pluginFilterId: string): void;
+	getFilterRevision(hook: string | PluginsHooks): number;
+	subscribeFilters(listener: (hook: string | PluginsHooks) => void): () => void;
 	doAction(hook: string | PluginsHooks, ...args: any): void;
 	addAction(hook: string | PluginsHooks, action: PluginAction): void;
 	removeAction(pluginActionId: string): void;
@@ -135,6 +137,28 @@ const widgets = pluginsManager.applyFilter<WidgetDefinition[]>(
 );
 ```
 
-`applyFilter` runs every registered filter for the hook in priority order, threading the value through each. There is no event emitter and no `getWidgets`/`getDatasources`/`loadPlugin` methods.
+`applyFilter` runs every registered filter for the hook in priority order, threading the value through each. There are no `getWidgets`/`getDatasources`/`loadPlugin` methods.
+
+A filter is pulled, so a component that applies one **during render** does not
+see a filter registered after that render (typically from an effect in one of
+its children) until something re-renders it. Such a component subscribes to
+the hooks its read depends on, including hooks applied from inside those
+filters:
+
+```typescript
+import { usePluginFiltersRevision, PluginsHooks } from "@workspace/ormi-plugins";
+
+// Module level: the subscription is keyed on the array's identity.
+const WATCHED = [PluginsHooks.WIDGETS_LIST, PluginsHooks.AVAILABLE_DATASOURCES];
+
+usePluginFiltersRevision(WATCHED); // re-renders on add/remove on those hooks
+```
+
+`getFilterRevision(hook)` grows on every post-construction `addFilter` /
+`removeFilter` touching the hook (constructor registrations are revision 0),
+and `subscribeFilters` calls its listener with the hook name after each such
+change. A change on an unwatched hook does not re-render. `DashboardShell`
+watches `DASHBOARD_REGISTRY_FILTER_HOOKS`
+(`packages/ormi-core/src/dashboard/shell/registry-filter-hooks.ts`).
 
 See the full source in `packages/ormi-plugins/` and a real registration in `plugins/ormi-std-widgets/src/index.ts`.
