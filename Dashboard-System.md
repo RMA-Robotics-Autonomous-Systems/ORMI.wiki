@@ -81,9 +81,41 @@ carry an accessible name and a tooltip:
 - The label describes the **action**, not the state (`Lock dashboard` while the
   dashboard is unlocked), and follows the state when the action flips.
 - Menus open on **left click** with a labelled trigger. The grid engine's layout
-  presets (Custom / Rows / Columns / Masonry / Single) live in the `Arrange`
+  presets (Grid / Columns / Rows / Focus) live in the `Arrange`
   `DropdownMenu`; a right-click-only `ContextMenu` hides the choice behind a
   non-discoverable gesture and must not be used for primary actions.
+
+#### Grid Arrange Presets
+
+The presets are pure functions in
+`packages/ormi-core/src/dashboard/components/react-grid-layout/grid-arrange.ts`;
+`dashboard.tsx` only measures its container and calls `arrangeGrid`. The same
+module exports the grid geometry (`GRID_ROW_HEIGHT`, `GRID_MARGIN_XY`,
+`GRID_BREAKPOINTS`, `GRID_COLS`) that `<ResponsiveGridLayout>` receives as
+props, so the preset maths and the rendered grid share one definition.
+
+| Preset    | Result                                                                                                                                           |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Grid`    | Column count chosen from the widget count and the container's pixel aspect ratio (tiles near 3:2). A short last row stretches to the full width. |
+| `Columns` | Tiles side by side at full height. Wraps into balanced bands when the tiles would be narrower than the minimum width.                            |
+| `Rows`    | Tiles stacked at full width, sharing the available height.                                                                                       |
+| `Focus`   | The first tile takes about two thirds of the width at full height, the others stack beside it. At 4 columns or fewer it sits on top instead.     |
+
+- **Budget.** The row budget is `rowsForHeight(height)` over the measured
+  height of the grid container (the visible area below the navbar), using the
+  true row pitch and react-grid-layout's container padding, which falls back to
+  `margin` when `containerPadding` is not passed: `N` rows occupy
+  `N * rowHeight + (N - 1) * margin + 2 * margin` pixels.
+- **Breakpoint.** A preset rewrites only the breakpoint the grid is showing,
+  resolved from the container width with react-grid-layout's own
+  `getBreakpointFromWidth` (a breakpoint applies strictly above its minimum
+  width).
+- **Order.** Tiles keep the reading order of the current layout (top to bottom,
+  then left to right). Widgets with no layout item are appended; items of
+  removed widgets are dropped; other item properties are kept.
+- **Minimum size.** A tile is never below 6 rows or 2 columns. When the budget
+  cannot give every tile the minimum, tiles keep it and the layout extends
+  below the visible area; the grid container scrolls vertically.
 
 Both built-in engines follow this contract; a new engine is expected to match it
 so the toolbar reads the same whichever engine a workspace uses.
