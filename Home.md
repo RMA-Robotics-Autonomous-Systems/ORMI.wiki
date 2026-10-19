@@ -10,6 +10,7 @@ ORMI is extended through plugins that register:
 - **Datasources** — Data connectors (ROS2, WebSocket, REST)
 - **Renderers** — JSON Forms renderer extensions
 - **Layout Engines** — Dashboard layout systems
+- **Map-server adapters** — Raster map-server types for the map-layer registry ([Map Layers](Map-Layers))
 
 ## Quick Start
 

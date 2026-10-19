@@ -71,8 +71,11 @@ export const coreRenderer: JsonFormsRendererRegistryEntry[] = [
 	{ tester: topicSelectTester, renderer: TopicSelectRenderer },
 	{ tester: frameSelectTester, renderer: FrameSelectRenderer },
 	{ tester: datasourceSelectTester, renderer: DatasourceSelectRenderer },
+	{ tester: mapLayersSelectTester, renderer: MapLayersSelectRenderer },
 ];
 ```
+
+`mapLayersSelectTester` (rank 20) matches any control whose schema carries the `mapLayersSelect` keyword (`mapLayersProperty`); see [Map Layers API](Map-Layers-API). A `writeOnly: true` string renders masked in the shadcn text control and cell.
 
 The base material/shadcn renderers and cells come from `@workspace/ormi-jsonforms` (`shadcnRenderer`, `shadcnCells`).
 

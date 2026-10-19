@@ -66,7 +66,7 @@ Real usages: `plugins/ormi-rosbridge-suite/src/ros2/images/webrtc.tsx` and `plug
 
 ### Intra-widget keyed bus (advanced)
 
-Because scope resolves to the **nearest** `WidgetScopeProvider`, a widget can nest its own `WidgetScopeProvider` with a synthetic, per-instance id (e.g. `` `maps-${useId()}` ``) to get a **private bucket**, isolated from the widget-level bucket that feeds the tile header. The Maps widget uses this: its markers `setButtonItem(topicKey, …)` into the private bucket, and its topic/layer overlays read `items` and do keyed lookups (`items.has(topicKey)`, `items.get(layerKey)?.component`) to render per-row toggles inline inside the map. Meanwhile `MapToolbar`, rendered outside that nested scope, resolves to the widget bucket so its buttons reach the tile header.
+Because scope resolves to the **nearest** `WidgetScopeProvider`, a widget can nest its own `WidgetScopeProvider` with a synthetic, per-instance id (e.g. `` `maps-${useId()}` ``) to get a **private bucket**, isolated from the widget-level bucket that feeds the tile header. The Maps widget uses this: its markers `setButtonItem(topicKey, …)` into the private bucket, and its topics overlay reads `items` and does keyed lookups (`items.has(topicKey)`) to render per-row toggles inline inside the map. Meanwhile `MapToolbar`, rendered outside that nested scope, resolves to the widget bucket so its buttons reach the tile header.
 
 This is a keyed pub/sub bus, not a sorted toolbar — `items` is read by key rather than sorted and rendered by a host.
 

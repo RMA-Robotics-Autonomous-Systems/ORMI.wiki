@@ -10,7 +10,7 @@ Each form composes several renderer sets and lets JSON Forms pick the highest-ra
 2. `coreRenderer` (ORMI's built-in controls, from `@workspace/ormi-core/renderers`), and
 3. anything plugins add through the `JSON_FORMS_RENDERER` hook.
 
-The built-in core renderers are the topic, frame and datasource pickers:
+The built-in core renderers are the topic, frame and datasource pickers and the map-layer selection:
 
 ```typescript
 // @workspace/ormi-core/renderers
@@ -18,8 +18,34 @@ export const coreRenderer: JsonFormsRendererRegistryEntry[] = [
 	{ tester: topicSelectTester, renderer: TopicSelectRenderer },
 	{ tester: frameSelectTester, renderer: FrameSelectRenderer },
 	{ tester: datasourceSelectTester, renderer: DatasourceSelectRenderer },
+	{ tester: mapLayersSelectTester, renderer: MapLayersSelectRenderer },
 ];
 ```
+
+### Map-layer selection (`mapLayersSelect`)
+
+A property built with `mapLayersProperty({ title })`
+(`@workspace/ormi-core/map-layers`) is an array of `MapLayerRef` carrying a
+`mapLayersSelect` keyword (a keyword, never `format`, which AJV warns on).
+`mapLayersSelectTester` matches the keyword at rank 20, above the array-list
+renderer's 10, and draws the user's registered map servers as one group per
+server, with a switch and an opacity slider per layer. The list is read from
+`mapServersAtom` on `appStore` **when the dialog renders**, never baked into
+the schema, so validation never depends on what is registered and a ref to a
+removed server stays valid. Stale refs are kept and named in a "Not available"
+group with a Remove; while the registry is loading, failed or absent, the
+stored array is never written. The control is also exported as
+`MapLayersSelectControl` for hosts without a JSON Forms dialog. See
+[Map Layers](Map-Layers).
+
+### Secret fields
+
+A string property with `writeOnly: true` (standard JSON Schema) renders as a
+masked input with a show/hide toggle and `autoComplete="new-password"`, in the
+shadcn text control and text cell alike (`isSecretSchema` / `SecretInput`,
+`packages/ormi-jsonforms/src/controls/secret-input.tsx`). Core marks the
+secret leaves of map-server auth this way (`mapServerAuthProperty`); any other
+credential field should do the same.
 
 ### Adding a custom renderer
 

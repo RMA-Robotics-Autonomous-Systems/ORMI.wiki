@@ -85,6 +85,35 @@ A `TopicSelect` shows its label and the picker only. What the slot accepts
 (`dataRequirements.accepts` + `acceptsRaw`) is not drawn under the control; it
 is the label's `title` ("Accepts: number"), one hover away.
 
+#### Map layers
+
+A map widget never declares its own raster sources. Raster overlays
+(GeoServer, TiTiler, WMS, XYZ layers) come from the operator's map-server
+registry, registered once on **Settings > Map servers**. The widget declares a
+`mapLayers` setting with `mapLayersProperty` (`@workspace/ormi-core/map-layers`),
+`[]` in `data` and never `required`:
+
+```typescript
+import { mapLayersProperty } from "@workspace/ormi-core/map-layers";
+
+properties: {
+	mapLayers: mapLayersProperty({ title: "Map layers" }),
+}
+```
+
+Core's `mapLayersSelect` control (`coreRenderer`) renders it as the list of
+registered servers and their layers, read from the live registry when the
+dialog renders, with a switch and an opacity per layer. Each stored item is a
+`MapLayerRef` (`{ serverKey, layerId, enabled, opacity }`); a ref to a removed
+server or layer is kept and named, never cleared. On the map,
+`useMapRasterLayers` resolves the refs, `RasterOverlayLayers` draws them as
+declarative react-map-gl children under `resolveAnchor(style,
+ORMI_STYLE_ANCHORS.overlay) ?? <fallback>`, and `MapLayersOverlay` lists them
+with a centre-on-layer button (all from `@workspace/ormi-core/map-layers/map`).
+The standard map and the C2 mission map both work this way; the old
+per-widget `customLayers` (standard map) and `overlays` (C2) settings are gone
+and are not read. See [Map Layers](Map-Layers).
+
 #### Array fields
 
 Every array property renders through one renderer, the array list

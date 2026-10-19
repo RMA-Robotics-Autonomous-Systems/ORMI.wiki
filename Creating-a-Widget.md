@@ -235,6 +235,19 @@ this.addFilter(PluginsHooks.WIDGETS_LIST, {
 });
 ```
 
+### Map widgets
+
+A widget that renders a MapLibre map gets raster overlays from the user's
+map-server registry instead of its own settings: add
+`mapLayers: mapLayersProperty({ title: "Map layers" })` to the schema with
+`mapLayers: []` in `data`, call
+`useMapRasterLayers(settings.mapLayers, { maxZoom: MAP_MAX_ZOOM })`, pass its
+`transformRequest` to `<Map>`, render
+`<RasterOverlayLayers layers={raster.layers} beforeId={resolveAnchor(style, ORMI_STYLE_ANCHORS.overlay) ?? fallback} />`
+inside it, and put `<MapLayersOverlay layers={raster.layers} />` in the map's
+own chrome so an operator can centre on a small layer. Never add a raster URL,
+COG or tile-template setting to a map widget. See [Map Layers](Map-Layers).
+
 ### Constraints
 
 - `Component` receives the resolved settings as props — never a `config`/`data` wrapper.

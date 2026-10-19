@@ -17,6 +17,7 @@
 - [Transforms & Coordinates](Transforms)
 - [Templates](Templates)
 - [Button Holders](Button-Holders)
+- [Map Layers](Map-Layers)
 - [Observability](Observability)
 
 ## API Reference
@@ -30,6 +31,7 @@
 - [Templates API](Templates-API)
 - [Type System API](Type-System-API)
 - [Button Holder API](Button-Holder-API)
+- [Map Layers API](Map-Layers-API)
 
 ## Creation Guides
 

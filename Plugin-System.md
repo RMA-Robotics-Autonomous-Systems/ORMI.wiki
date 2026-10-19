@@ -21,6 +21,7 @@ You extend ORMI by:
 | `WIDGET_LIST_WITH_DATASOURCE` | Filter widgets by active datasource | `(widgets: WidgetDefinition[], datasourceId: string) => WidgetDefinition[]`         |
 | `TOPIC_ROUTING_CLAIMS`        | Claim a topic type for a widget slot | `(claims: TopicClaim[]) => TopicClaim[]`                                            |
 | `TOPIC_PREVIEWS`              | Preview a topic type on hover       | `(previews: Map<string, TopicPreviewConfig>) => Map<string, TopicPreviewConfig>`     |
+| `MAP_LAYER_PROVIDERS`         | Register map-server adapters        | `(providers: MapLayerProviderDefinition[]) => MapLayerProviderDefinition[]`         |
 
 ### Topic Previews
 
@@ -123,6 +124,34 @@ Context outranks a claim in exactly one place: a topic that can join an already
 open widget claiming its type joins it, whatever the defaults say. See
 [Widget API](Widget-API) for the full precedence and for the `direction` / `role`
 markers a slot must declare to be claimable.
+
+### Map Layer Providers
+
+`MAP_LAYER_PROVIDERS` registers **map-server adapters**: one server type each
+(GeoServer, OGC WMS, TiTiler, XYZ ship in `plugins/ormi-map-servers`). An
+adapter declares its settings schema, the auth kinds its server type supports,
+how to discover a server's layers in the browser, and how to turn one layer
+into a MapLibre raster source. Core owns the contract
+(`MapLayerProviderDefinition`, `@workspace/ormi-core/map-layers/model`), the
+user's server registry and every map's rendering; an adapter never sees a
+credential and never renders anything.
+
+```typescript
+this.addFilter(PluginsHooks.MAP_LAYER_PROVIDERS, {
+	id: "my-map-server-providers",
+	priority: 10,
+	filter: (providers) => {
+		if (!providers.some((p) => p.id === myProvider.id)) providers.push(myProvider);
+		return providers;
+	},
+});
+```
+
+The hook is not read during the dashboard shell's render. Its readers (the
+`mapLayersSelect` dialog control, every map, the settings page) go through
+`useMapLayerProviders`, which subscribes with `usePluginFiltersRevision`, so an
+adapter registered late still appears. See [Map Layers](Map-Layers) for the
+contract and [Map Layers API](Map-Layers-API) for the types.
 
 ### Datasource Runtime Hooks
 
