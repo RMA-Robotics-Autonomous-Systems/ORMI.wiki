@@ -5,7 +5,7 @@ Set up the ORMI application for local development.
 ### Prerequisites
 
 - Node.js 18+
-- Bun 1.0+ (package manager)
+- Bun 1.4 or newer (package manager)
 - PostgreSQL 14+ (or use Docker)
 - Git
 

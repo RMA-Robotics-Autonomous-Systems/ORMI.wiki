@@ -53,13 +53,9 @@ export default class MyPlugin extends Plugin {
 }
 ```
 
-**3. Register in plugin registry (`apps/web/ormi-plugins.ts`)**
+**3. Register the plugin**
 
-```typescript
-const registry: PluginRegistry = {
-	"ormi-my-plugin": import("ormi-my-plugin") as any,
-};
-```
+The registry `apps/web/ormi-plugins.ts` is generated. Set `"ormi_plugin": true` in the plugin's `package.json`, add the plugin as a dependency of `apps/web`, then run `bun run plugin-init` (in `apps/web`).
 
 ### Local Development
 
@@ -85,7 +81,7 @@ bun test
 **Hooks**
 
 - Always return the mutated/updated array from filters.
-- Prefer priorities `10-50` for standard plugin behavior.
+- Prefer priorities `10-50` for standard plugin behavior (a convention, not enforced). `Number.MAX_SAFE_INTEGER` and `Infinity` run after everything else.
 - Hook IDs must be unique.
 
 **Datasources**
@@ -97,7 +93,7 @@ bun test
 ### Production Checklist
 
 - [ ] Definitions exported from `export.ts`
-- [ ] Plugin listed in `apps/web/ormi-plugins.ts`
+- [ ] `ormi_plugin: true` set, dependency added, `plugin-init` run
 - [ ] Unique filter/action IDs
 - [ ] Typecheck and tests passing
 - [ ] Datasource cleanup verified

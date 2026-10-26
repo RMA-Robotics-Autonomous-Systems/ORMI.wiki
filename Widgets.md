@@ -107,8 +107,8 @@ dialog renders, with a switch and an opacity per layer. Each stored item is a
 `MapLayerRef` (`{ serverKey, layerId, enabled, opacity }`); a ref to a removed
 server or layer is kept and named, never cleared. On the map,
 `useMapRasterLayers` resolves the refs, `RasterOverlayLayers` draws them as
-declarative react-map-gl children under `resolveAnchor(style,
-ORMI_STYLE_ANCHORS.overlay) ?? <fallback>`, and `MapLayersOverlay` lists them
+declarative react-map-gl children under the first of
+`beforeIds={[ORMI_STYLE_ANCHORS.overlay, <fallback>]}` the live map contains, and `MapLayersOverlay` lists them
 with a centre-on-layer button (all from `@workspace/ormi-core/map-layers/map`).
 The standard map and the C2 mission map both work this way; the old
 per-widget `customLayers` (standard map) and `overlays` (C2) settings are gone

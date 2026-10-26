@@ -8,7 +8,7 @@ You extend ORMI by:
 
 1. Creating a Plugin class that declares filter hooks
 2. Exporting definitions from `export.ts`
-3. Registering your plugin in `apps/web/ormi-plugins.ts`
+3. Marking the package `"ormi_plugin": true`, adding it as a dependency of `apps/web`, and running `bun run plugin-init` (generates `apps/web/ormi-plugins.ts`; do not edit it by hand)
 
 ### Available Hooks
 
@@ -166,11 +166,13 @@ contract and [Map Layers API](Map-Layers-API) for the types.
 
 ### Priority System
 
-Filters execute in priority order (lower = earlier):
+Filters execute in priority order (lower = earlier). The bands below are a convention, not enforced:
 
 - **1-10**: Core system hooks
 - **10-50**: Standard plugin hooks
 - **50-100**: Extension/override hooks
+
+A filter that must run after everything else uses `Number.MAX_SAFE_INTEGER` (the dashboard's datasource gate does) or `Infinity` (a plugin page re-asserting its panels past that gate).
 
 ### Plugin Structure
 

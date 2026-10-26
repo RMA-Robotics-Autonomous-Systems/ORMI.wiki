@@ -96,7 +96,7 @@ createDatasourceWorker((ctx) => {
 
 `ctx.publish(topic, data, time?, referenceFrameId?, transfer?)` is the only way to push data out. `subscribe`/`unsubscribe` return `void`, so keep your own handle map. There is no `ctx.publishError` or `ctx.onAction`.
 
-**`subscribe`/`advertise` must be idempotent under re-flush.** The subscription registry re-issues `-subscribe`/`-advertise` whenever a datasource reconnects, so keep a per-topic **refcount**: a repeat subscribe for an already-subscribed topic increments the count and returns (it must not open a second subscription), and `unsubscribe` must tolerate a topic that isn't subscribed (or is still in flight) as a no-op. Open/close the real subscription only on the 0↔1 transition. The bundled rosbridge, foxglove, and tello workers all follow this pattern.
+**`subscribe`/`advertise` must be idempotent under re-flush.** The subscription registry re-issues `-subscribe`/`-advertise` whenever a datasource reconnects, so keep a per-topic **refcount**: a repeat subscribe for an already-subscribed topic increments the count and returns (it must not open a second subscription), and `unsubscribe` must tolerate a topic that isn't subscribed (or is still in flight) as a no-op. Open/close the real subscription only on the 0↔1 transition. The bundled foxglove worker follows this pattern.
 
 ### The provider
 

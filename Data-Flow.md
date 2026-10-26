@@ -48,10 +48,13 @@ ctx.publish(topic, data, timestamp, frameId, [transferables]);
 
 ```typescript
 // Sent via WorkerDatasourceHost
-{ type: 'subscribe', topic: { topic, type, size } }
-{ type: 'unsubscribe', topic }
-{ type: 'shutdown' }
+// Generic RPC envelope (packages/ormi-core/src/datasources/worker/rpc.ts)
+{ type: 'rpc/request', id, method, params }           // host -> worker
+{ type: 'rpc/response', id, ok, result?, error? }      // worker -> host
+{ type: 'rpc/event', event, payload }                  // worker -> host
 ```
+
+`subscribe`, `unsubscribe`, `advertise` and `shutdown` travel as the `method` of an `rpc/request`.
 
 ### Performance Contract
 
@@ -68,8 +71,12 @@ Topics declare types for filtering:
 ```typescript
 interface DatasourceTopic {
 	topic: string; // "/sensor/temperature"
-	type: string; // "sensor_msgs/Temperature"
-	size: number; // Estimated message size
+	datasource_id: string; // owning datasource instance
+	source: DatasourceProviderSettings;
+	type: string; // webapp type, e.g. "Movement"
+	rawType: string; // type inside the datasource, e.g. "sensor_msgs/Temperature"
+	bufferSize?: number; // history depth (messages), when the widget declares one
+	lossless?: boolean; // consumer needs every message, not the latest per tick
 }
 ```
 

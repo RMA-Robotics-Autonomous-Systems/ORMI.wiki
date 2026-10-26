@@ -56,7 +56,7 @@ Engines use `useDashboardActions()` to mutate state:
 - `addWidget(def, settings)`
 - `removeWidget(boxId)`
 - `updateWidget(boxId, settings)`
-- `updateLayouts(layouts)`
+- `updateLayouts(updater)`, where `updater(prev)` returns the next layouts
 
 ### Register Custom Engine
 
@@ -138,7 +138,7 @@ workspace uses. A new engine is expected to render it too.
 
 ### Pulse Discipline
 
-The pulsing highlight (`animate-pulse` plus the `pulse-bg`/`pulse-scale`
+The pulsing highlight (`ATTENTION_CLASS`, `packages/ormi-core/src/dashboard/components/attention.ts`, over the `pulse-bg`/`pulse-scale`
 animations) means "this is the next required step". At most one control pulses
 at a time, following the setup order **datasource → widget → save**:
 

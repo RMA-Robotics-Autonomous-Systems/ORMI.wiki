@@ -38,7 +38,7 @@ const { addWidget, updateWidget, removeWidget, updateLayouts } =
 | `addWidget`        | `(def, settings) => void`        | Add widget instance        |
 | `removeWidget`     | `(boxId) => void`                | Remove widget              |
 | `updateWidget`     | `(boxId, settings) => void`      | Update widget settings     |
-| `updateLayouts`    | `(layouts) => void`              | Update layout data         |
+| `updateLayouts`    | `(updater) => void`              | Update layouts via `updater(prev) => next` |
 | `addDatasource`    | `(id, settings?) => void`        | Add datasource             |
 | `removeDatasource` | `(id) => void`                   | Remove datasource          |
 | `updateDatasource` | `(settings) => void`             | Update datasource settings |
