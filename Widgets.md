@@ -142,7 +142,9 @@ with six topic slots does not cost six modal trips to configure.
   `accepts`, or its `topic.rawType` is in `acceptsRaw`. A _property_ match never
   auto-binds: an `Odometry` counts as compatible with a `number` slot through
   `pose.pose.position.x`, and binding that unattended would plot a number that
-  is plausible and wrong. Property matches stay available in the picker.
+  is plausible and wrong. Property matches stay available in the picker. A slot declaring
+  `direction: "publish"` never auto-binds either: the one matching topic would be
+  wired into something that commands a robot, so the operator picks it.
 - `FrameSelect` binds a frame when the settled transform tree offers exactly one.
 
 The decision is taken **once per control**: `TopicSelect` decides on the first

@@ -103,7 +103,9 @@ reads a number from `/battery` declare the same `accepts` — so without the
 marker, routing would answer "what displays this lidar topic?" with "a Button
 that commands it". A claim naming a publish slot can only be a `"command"`, and
 a command is never an automatic decision; a display claim on a publish slot is
-dropped with a warning. The configuration dialog is unaffected.
+dropped with a warning. A publish slot is also never auto-bound: the picker
+offers its sole matching topic as a one-click row and the operator picks it.
+Otherwise the configuration dialog is unaffected.
 
 #### `role`
 
