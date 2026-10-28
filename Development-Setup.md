@@ -4,7 +4,7 @@ Set up the ORMI application for local development.
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 20+
 - Bun 1.4 or newer (package manager)
 - PostgreSQL 14+ (or use Docker)
 - Git
@@ -36,9 +36,8 @@ NEXTAUTH_SECRET=dev-secret-change-in-production
 # Database
 DATABASE_URL=postgresql://ormi_user:ormi_password@localhost:5432/ormi_db
 
-# Public
-NEXT_PUBLIC_APP_URL=http://localhost:3000
-NEXT_PUBLIC_ENABLE_OFFLINE_MODE=false
+# Optional: the app's public URL
+APP_URL=http://localhost:3000
 ```
 
 4. **Setup database:**

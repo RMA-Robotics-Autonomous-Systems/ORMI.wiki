@@ -212,7 +212,7 @@ live chart does not restart the existing ones.
 
 ### Reusing a configuration from another dashboard
 
-The add-datasource picker offers, above the catalogue of integrations, the
+The add-datasource picker offers, below the catalogue of integrations, the
 datasource configurations the operator already set up in their **other**
 workspaces. Clicking one seeds a new instance with those settings, so a robot
 is configured once and reused.

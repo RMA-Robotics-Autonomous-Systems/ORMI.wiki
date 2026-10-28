@@ -234,7 +234,7 @@ function StatusBody(props: { topic: SelectedTopic }) {
 
 **When NOT to blank the whole widget:**
 
-- **Multi-topic** widgets degrade **per series** via `getTopicHealth(topic)` (mark that one series offline) rather than gating the entire widget on the aggregate `health`.
+- **Multi-topic** widgets degrade **per series** via `getTopicHealth(topic)` (mark that one series offline: the timeseries chart appends `(offline)` to that series' legend label) rather than gating the entire widget on the aggregate `health`.
 - **Control / publisher** widgets and **history / last-known-value** widgets should **not** blank on offline — they keep showing their buffered data or stay interactive.
 
 ### Colours and Theming

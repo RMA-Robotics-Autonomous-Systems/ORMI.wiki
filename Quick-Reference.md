@@ -2,7 +2,7 @@
 
 Common code patterns and solutions for ORMI application development.
 
-> Imports use the `@workspace/ormi-core` **subpaths** (`/widgets`, `/datasources`, `/datasources/worker`, `/transforms`, `/renderers`, `/dashboard`, `/types`). The root barrel is empty — always import from a subpath.
+> Imports use the `@workspace/ormi-core` **subpaths**: `/datasources`, `/datasources/identity`, `/datasources/worker`, `/widgets`, `/dashboard`, `/dashboard/types`, `/dashboard/topic-list`, `/templates`, `/types`, `/renderers`, `/transforms`, `/transforms/coordinate-systems`, `/map-layers`, `/map-layers/model`, `/map-layers/map`, plus the stylesheet `/flex-layout-theme.css`. The root barrel exports only `appStore`; import everything else from a subpath.
 
 ### Creating a Widget
 

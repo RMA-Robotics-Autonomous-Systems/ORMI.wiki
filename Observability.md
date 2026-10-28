@@ -30,7 +30,13 @@ Names are opaque strings to the registry; the overlay parses them by prefix:
 | `wire.<key>.fanout`                      | gauge   | Number of subscriber intents currently attached to the wire             |
 | `wire.<key>.latencyMs`                   | ring    | Per-topic publisher `time` → registry fanout latency, sampled 1-in-32 (heavy tier) |
 | `ds.<dsId>.published`                    | counter | `topic-published` events received by the worker host for a datasource   |
-| `ds.<dsId>.topic.<topic>.produced`       | counter | Messages the datasource **worker** published on a topic (see below)     |
+| `ds.<dsId>.topic.<topic>.produced`       | counter | Messages a datasource produced on a topic: published by its worker, or counted on raw arrival before coalescing on a main-thread source (see below) |
+| `ds.<dsId>.coalescer.overwrites` / `.decoded` | counter | Main-thread coalescer: lossy overwrites, cap-shed frames included / payloads dispatched (decoded) |
+| `ds.<dsId>.coalescer.dispatchMs`         | ring    | Main-thread coalescer dispatch duration (heavy tier)                    |
+| `broker.dispatches`                      | counter | Plugin-manager filter and action dispatches (`applyFilter` / `doAction`), counted on the heavy tier only |
+| `broker.dispatchMs`                      | ring    | Plugin-manager dispatch duration (heavy tier)                           |
+| `scene3d.frames` / `scene3d.uploadBytes` | counter | 3D scene frames flushed / bytes uploaded to the GPU                     |
+| `scene3d.dirty.data` / `.tf` / `.config` | counter | 3D scene dirty events per plane (sample ingested, TF applied, config change) |
 | `flush.ticks` / `flush.updates`          | counter | Widget flush-pump ticks that drained a batch / entries drained          |
 | `flush.overwrites`                       | counter | Pending entries replaced before being drained — **last-wins drops**     |
 | `flush.tickMs`                           | ring    | Flush tick duration (heavy tier)                                        |
@@ -50,8 +56,11 @@ Names are opaque strings to the registry; the overlay parses them by prefix:
 - **Worker host** (`packages/ormi-core/src/datasources/worker/host.ts`) — `ds.<dsId>.published` per `topic-published` event, and the receiving end of worker produced counts.
 - **Datasource worker runtime** (`packages/ormi-core/src/datasources/worker/datasource-worker.ts`) — keeps plain per-topic cumulative publish counts and emits a coalesced `metrics-snapshot` event at 1 Hz (lazily started on first publish, stopped on shutdown, emitted only when counts changed). The host diffs consecutive snapshots into `ds.<dsId>.topic.<topic>.produced`. Hosts that do not handle the event ignore it — RPC event dispatch is name-keyed.
 - **Local datasource provider** (`packages/ormi-core/src/datasources/components/local-datasource-provider.tsx`) — the 30 Hz widget flush pump: `flush.ticks`, `flush.updates`, `flush.overwrites`, `flush.tickMs`.
+- **Main-thread sources** (foxglove `ws://` in `plugins/ormi-foxglove/src/subscription-manager.tsx`, `plugins/ormi-rosbridge-suite/src/rosbridge-suite-source.tsx`, `plugins/ormi-loadgen/src/loadgen-main-thread-source.tsx`): `ds.<dsId>.topic.<topic>.produced` on every raw arrival, before coalescing and before any decode cap, and the `ds.<dsId>.coalescer.*` counters of their `MessageCoalescer`.
+- **Plugins manager** (`packages/ormi-plugins/src/plugins/plugins-manager.ts`): `broker.dispatches` and `broker.dispatchMs`.
+- **3D scene engine** (`plugins/ormi-std-widgets/src/widgets/webgl/engine/scene-metrics.ts`): the `scene3d.*` counters.
 
-`produced` vs `delivered` is the headline pair: the worker counts what it sent, the registry counts what reached subscribers, and the difference is loss between the worker boundary and widget fanout. `flush.overwrites` is the complementary signal *inside* a widget: the flush pump keeps only the newest value per source between ticks, so a nonzero overwrite rate means messages arrive faster than the widget drains them (intentional last-wins coalescing, but now visible).
+`produced` vs `delivered` is the headline pair: the datasource counts what it produced, the registry counts what reached subscribers, and the difference is what was lost or shed on the way. On a worker source that is loss between the worker boundary and widget fanout; on a main-thread source, produced is counted before coalescing, so the difference also includes deliberate coalesce and decode-cap shedding. `flush.overwrites` is the complementary signal *inside* a widget: the flush pump keeps only the newest value per source between ticks, so a nonzero overwrite rate means messages arrive faster than the widget drains them (intentional last-wins coalescing, but now visible).
 
 ### Diagnostics overlay
 
@@ -59,7 +68,7 @@ Press **Ctrl+Shift+D** to toggle. The host (`apps/web/components/diagnostics/dia
 
 Panel rows (all derived from the 1 Hz report):
 
-- **Pipeline** — one row per active wire: `delivered Hz / produced Hz × fanout · Lat p50 / p95 ms − drop%`. The Lat p50/p95 columns are that wire's own `wire.<key>.latencyMs` percentiles (publisher timestamp → fanout), populated only while the overlay is open (heavy tier) and sampling 1-in-32 messages; an em dash means no samples yet. The produced rate and drop% (`1 − delivered/produced`, clamped at 0) appear only for worker datasources that report produced counts; drop% above 5% renders in the destructive color.
+- **Pipeline** — one row per active wire: `delivered Hz / produced Hz × fanout · Lat p50 / p95 ms − drop%`. The Lat p50/p95 columns are that wire's own `wire.<key>.latencyMs` percentiles (publisher timestamp → fanout), populated only while the overlay is open (heavy tier) and sampling 1-in-32 messages; `n/a` means no samples yet. The produced rate and drop% (`1 − delivered/produced`, clamped at 0) appear for any datasource that reports produced counts (worker sources and the main-thread foxglove `ws://`, rosbridge and loadgen sources), and read `n/a` otherwise; drop% above 5% renders in the destructive color.
 - **Decode** — PointCloud2 clouds/s plus `decode.pointcloud2.ms` percentiles (p50/p95/p99/max ms per cloud). Shown only once at least one PointCloud2 has been decoded; the ms row needs heavy-tier samples. Directly meters the main-thread CDR-decode cost that saturates the event loop on `ws://` sources.
 - **Flush** — flush-pump ticks/s, drained updates/s, and overwrite (drop) rate; plus `flush.tickMs` percentiles when heavy-tier samples exist.
 - **RPC** — RPC calls/s and current in-flight count; plus `rpc.rttMs` percentiles when samples exist. Note the in-flight gauge is shared across all RPC clients (one per worker datasource), so it reflects the most recent writer.
@@ -77,6 +86,8 @@ Panel rows (all derived from the 1 Hz report):
 | `payloadBytes` | Object padding size; for pointclouds, ~12 bytes per point                                 |
 | `burst`        | Duty-cycle gating: publish only while `(now % periodMs) < periodMs · dutyPct/100`         |
 | `transfer`     | Pointcloud only: transfer the positions buffer instead of structured-cloning it           |
+
+The datasource-level `transport` setting picks where the generators run: `worker` (default) or `main-thread`, which goes through the same message coalescer as the main-thread robot sources.
 
 Fault injection (`faults`): `crashAfterMs` silently terminates the worker (`self.close()`) to exercise dead-worker detection; `subscribeHangMs` stalls subscribe handling to exercise ack semantics. The worker also self-reports cumulative per-topic counts on the built-in `/loadgen/stats` topic (1 Hz, while subscribed).
 

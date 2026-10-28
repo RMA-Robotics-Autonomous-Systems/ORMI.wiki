@@ -156,10 +156,12 @@ A slot is an append target when it sits inside a `Control` whose scope resolves
 to a `type: "array"` schema node and whose `options.detail` carries the item's
 elements. Appended items are seeded from the item schema — every `default`,
 then the first `enum` value where no default exists, then the topic name for a
-`name`/`label` and a palette colour for a `color`. An item property that
+`name`/`label`/`title` and a palette colour for a `color`. An item property that
 governs whether the entry renders at all (`enabled`, a marker type, a series
 type) therefore needs a schema `default` or an `enum`, or the appended entry
-will be invisible.
+will be invisible. A top-level slot names the widget's own `name`/`label`/`title`
+after the topic too, but only over a placeholder (absent, blank, the schema
+`default`, or the name the previous topic gave it).
 
 ### Contract Notes
 

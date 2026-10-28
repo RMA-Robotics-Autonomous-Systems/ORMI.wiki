@@ -100,9 +100,11 @@ Three rules follow from a topic being **one wire shared by N subscribers**:
   one subscription rather than opening two.
 
 Honouring it is a datasource's choice, and most have nothing to do: only a
-datasource that coalesces reads it. Rosbridge, the EMI bag replay and the REST
-bag reader deliver every message already, so ignoring the field is correct
-there, not a gap.
+datasource that coalesces reads it. The EMI bag replay and the REST bag reader
+deliver every message already, so ignoring the field is correct there.
+Rosbridge coalesces to the latest message per tick, except TF, `DiagnosticArray`
+and the configured transform-tree topics, which are lossless; it does not read
+`topic.lossless`.
 
 One limit worth knowing: `-subscribe` fires once per wire, so an intent that
 raises the requirement on an **already-subscribed** wire takes effect at the next

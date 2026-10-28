@@ -18,7 +18,7 @@ You extend ORMI by:
 | `DATASOURCES_LIST`            | Register datasources                | `(datasources: DatasourceDefinition[]) => DatasourceDefinition[]`                   |
 | `JSON_FORMS_RENDERER`         | Extend JSON Forms renderer registry | `(renderers: JsonFormsRendererRegistryEntry[]) => JsonFormsRendererRegistryEntry[]` |
 | `DASHBOARD_LAYOUTS_LIST`      | Register dashboard layout engines   | `(engines: LayoutEngineDefinition[]) => LayoutEngineDefinition[]`                   |
-| `WIDGET_LIST_WITH_DATASOURCE` | Filter widgets by active datasource | `(widgets: WidgetDefinition[], datasourceId: string) => WidgetDefinition[]`         |
+| `WIDGET_LIST_WITH_DATASOURCE` | Filter widgets by active datasource | `(widgets: WidgetDefinition[], datasources: Datasource[]) => WidgetDefinition[]`    |
 | `TOPIC_ROUTING_CLAIMS`        | Claim a topic type for a widget slot | `(claims: TopicClaim[]) => TopicClaim[]`                                            |
 | `TOPIC_PREVIEWS`              | Preview a topic type on hover       | `(previews: Map<string, TopicPreviewConfig>) => Map<string, TopicPreviewConfig>`     |
 | `MAP_LAYER_PROVIDERS`         | Register map-server adapters        | `(providers: MapLayerProviderDefinition[]) => MapLayerProviderDefinition[]`         |
@@ -158,7 +158,7 @@ contract and [Map Layers API](Map-Layers-API) for the types.
 | Hook                     | Purpose                                       | Signature                                                                                                            |
 | ------------------------ | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `AVAILABLE_TOPICS`       | Aggregate all topics from active datasources  | `(topics: DatasourceTopic[], filter?: DatasourceTopicFilter) => DatasourceTopic[] \| Promise<DatasourceTopic[]>`     |
-| `AVAILABLE_DATASOURCES`  | List currently available datasource instances | `(ids: string[]) => string[]`                                                                                        |
+| `AVAILABLE_DATASOURCES`  | List currently available datasource instances | `(datasources: Datasource[]) => Datasource[]`                                                                        |
 | `DATASOURCE_READY`       | Notify datasource provider is ready           | Action: `(datasourceId: string) => void`                                                                             |
 | `DATASOURCE_DISPOSED`    | Notify datasource provider is disposed        | Action: `(datasourceId: string) => void`                                                                             |
 | `AVAILABLE_REMOTE_CALLS` | Aggregate remote calls                        | `(calls: RemoteCallDefinition[], filter?: RemoteCallFilter) => RemoteCallDefinition[]`                               |

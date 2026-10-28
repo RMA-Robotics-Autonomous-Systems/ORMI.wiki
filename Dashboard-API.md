@@ -35,7 +35,7 @@ const { addWidget, updateWidget, removeWidget, updateLayouts } =
 | Action             | Signature                        | Purpose                    |
 | ------------------ | -------------------------------- | -------------------------- |
 | `getDefinition`    | `(widgetId) => WidgetDefinition` | Resolve widget definition  |
-| `addWidget`        | `(def, settings) => void`        | Add widget instance        |
+| `addWidget`        | `(def, settings) => string`      | Add widget instance, returns its box id |
 | `removeWidget`     | `(boxId) => void`                | Remove widget              |
 | `updateWidget`     | `(boxId, settings) => void`      | Update widget settings     |
 | `updateLayouts`    | `(updater) => void`              | Update layouts via `updater(prev) => next` |

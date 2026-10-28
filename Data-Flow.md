@@ -54,7 +54,7 @@ ctx.publish(topic, data, timestamp, frameId, [transferables]);
 { type: 'rpc/event', event, payload }                  // worker -> host
 ```
 
-`subscribe`, `unsubscribe`, `advertise` and `shutdown` travel as the `method` of an `rpc/request`.
+`init`, `listTopics`, `subscribe`, `unsubscribe`, `executeRemoteCall`, `cancelRemoteCall` and `shutdown` travel as the `method` of an `rpc/request` (`DatasourceWorkerMethods`, `packages/ormi-core/src/datasources/worker/protocol.ts`). `advertise` is not an RPC method.
 
 ### Performance Contract
 

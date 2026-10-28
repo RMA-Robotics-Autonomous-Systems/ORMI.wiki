@@ -14,7 +14,7 @@ See [Creating a Plugin](Creating-a-Plugin) for the surrounding plugin wiring and
 
 The worker runs in a dedicated Web Worker. Define it with `createDatasourceWorker((ctx) => impl)`. `subscribe`/`unsubscribe` return `void` (not an unsubscribe function) — keep your own handle map. Publish with `ctx.publish(topic, data, time?, referenceFrameId?, transfer?)`.
 
-`subscribe`/`advertise` must be **idempotent under re-flush**: the subscription registry re-issues `-subscribe`/`-advertise` on every datasource reconnect, so keep a per-topic refcount, dedupe a repeat subscribe (increment and return — don't open a second subscription), and make `unsubscribe` a no-op for a topic that isn't subscribed. Open/close the real subscription only on the 0↔1 transition. The example below omits refcounting for brevity; see the bundled rosbridge/foxglove/tello workers for the full pattern.
+`subscribe`/`advertise` must be **idempotent under re-flush**: the subscription registry re-issues `-subscribe`/`-advertise` on every datasource reconnect, so keep a per-topic refcount, dedupe a repeat subscribe (increment and return — don't open a second subscription), and make `unsubscribe` a no-op for a topic that isn't subscribed. Open/close the real subscription only on the 0↔1 transition. The example below omits refcounting for brevity; see the foxglove worker and the rosbridge and tello main-thread sources for the full pattern.
 
 ```typescript
 // my-data-source.worker.ts
@@ -67,6 +67,7 @@ The provider is a **plain lifecycle component** that returns `null`. It instanti
 import { useEffect, useRef } from "react";
 import { usePluginsManager, PluginsHooks } from "@workspace/ormi-plugins";
 import { WorkerDatasourceHost } from "@workspace/ormi-core/datasources";
+import { getDatasourceSubscriptionRegistry } from "@workspace/utils";
 import type { DatasourceProviderSettings } from "@workspace/ormi-core/datasources";
 
 function MyDataSourceProvider(props: DatasourceProviderSettings) {
@@ -87,9 +88,11 @@ function MyDataSourceProvider(props: DatasourceProviderSettings) {
 		});
 		hostRef.current = host;
 		host.registerHooks();
-		void host
-			.init()
-			.then(() => pluginsManager.doAction(PluginsHooks.DATASOURCE_READY, props.id));
+		// Build the registry before READY fires, or it never hears it.
+		getDatasourceSubscriptionRegistry(pluginsManager);
+		void host.init().then(() => {
+			pluginsManager.doAction(PluginsHooks.DATASOURCE_READY, props.id);
+		});
 
 		return () => {
 			pluginsManager.doAction(PluginsHooks.DATASOURCE_DISPOSED, props.id);

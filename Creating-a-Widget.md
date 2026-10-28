@@ -243,8 +243,8 @@ map-server registry instead of its own settings: add
 `mapLayers: []` in `data`, call
 `useMapRasterLayers(settings.mapLayers, { maxZoom: MAP_MAX_ZOOM })`, pass its
 `transformRequest` to `<Map>`, render
-`<RasterOverlayLayers layers={raster.layers} beforeId={resolveAnchor(style, ORMI_STYLE_ANCHORS.overlay) ?? fallback} />`
-inside it, and put `<MapLayersOverlay layers={raster.layers} />` in the map's
+`<RasterOverlayLayers layers={raster.layers} beforeIds={[ORMI_STYLE_ANCHORS.overlay, fallback]} />`
+inside it (bare candidates, resolved against the live map's layer order, never through `resolveAnchor`), and put `<MapLayersOverlay layers={raster.layers} />` in the map's
 own chrome so an operator can centre on a small layer. Never add a raster URL,
 COG or tile-template setting to a map widget. See [Map Layers](Map-Layers).
 
