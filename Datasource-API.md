@@ -32,6 +32,8 @@ interface DatasourceProviderSettings {
 
 Extend it with your own fields (declared in the definition `schema`) and pass that extended type as the generic `T`.
 
+Core enforces `enable`: the provider of a disabled datasource is never mounted, so a provider never checks `enable`. Its status is `disabled` (`DatasourceStatus` is `"connecting" | "ready" | "error" | "disposed" | "disabled"`), which `deriveHealth` maps to `offline`. Widgets show it as offline by decision: a widget can bind many datasources, and a disabled one degrades like a topic that does not publish.
+
 ### Datasource (instance)
 
 The configured instance stored in a dashboard:

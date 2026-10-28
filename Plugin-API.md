@@ -142,18 +142,26 @@ const widgets = pluginsManager.applyFilter<WidgetDefinition[]>(
 
 A filter is pulled, so a component that applies one **during render** does not
 see a filter registered after that render (typically from an effect in one of
-its children) until something re-renders it. Such a component subscribes to
-the hooks its read depends on, including hooks applied from inside those
-filters:
+its children) until something re-renders it. Such a component reads through
+`usePluginFilter`, naming the hooks its read depends on, including hooks
+applied from inside those filters:
 
 ```typescript
-import { usePluginFiltersRevision, PluginsHooks } from "@workspace/ormi-plugins";
+import { usePluginFilter, PluginsHooks } from "@workspace/ormi-plugins";
 
-// Module level: the subscription is keyed on the array's identity.
+// Module level, so the result keeps its identity between registrations.
+const emptyWidgets = (): WidgetDefinition[] => [];
 const WATCHED = [PluginsHooks.WIDGETS_LIST, PluginsHooks.AVAILABLE_DATASOURCES];
 
-usePluginFiltersRevision(WATCHED); // re-renders on add/remove on those hooks
+// Re-applied on add/remove on those hooks.
+const widgets = usePluginFilter(PluginsHooks.WIDGETS_LIST, emptyWidgets, WATCHED);
 ```
+
+`usePluginFiltersRevision(WATCHED)` alone re-renders the component, but under
+the React Compiler a `pluginsManager.applyFilter` call in it is memoised on the
+manager and keeps returning its first result; `usePluginFilter` reads through
+`applyFilterAtRevision`, which is keyed on the revision
+(`packages/ormi-plugins/src/plugins/__tests__/plugin-filter-compiled.test.ts`).
 
 `getFilterRevision(hook)` grows on every post-construction `addFilter` /
 `removeFilter` touching the hook (constructor registrations are revision 0),

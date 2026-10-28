@@ -149,8 +149,8 @@ this.addFilter(PluginsHooks.MAP_LAYER_PROVIDERS, {
 
 The hook is not read during the dashboard shell's render. Its readers (the
 `mapLayersSelect` dialog control, every map, the settings page) go through
-`useMapLayerProviders`, which subscribes with `usePluginFiltersRevision`, so an
-adapter registered late still appears. See [Map Layers](Map-Layers) for the
+`useMapLayerProviders`, which reads it through `usePluginFilter`, so an adapter
+registered late still appears. See [Map Layers](Map-Layers) for the
 contract and [Map Layers API](Map-Layers-API) for the types.
 
 ### Datasource Runtime Hooks

@@ -111,7 +111,7 @@ The effect restarts the worker only when `props.id` changes, so settings that ch
 
 ### 3. Define and register the datasource
 
-`DatasourceDefinition` requires `id`, `name`, `description`, `schema`, a `data` field (the default provider settings), and a `Provider`. Register it on `DATASOURCES_LIST` (note the required `priority`).
+`DatasourceDefinition` requires `id`, `name`, `description`, `schema`, a `data` field (the default provider settings), and a `Provider`. Core mounts the `Provider` only while `enable` is on (status `disabled` otherwise), so a provider never checks `enable`. Register it on `DATASOURCES_LIST` (note the required `priority`).
 
 ```typescript
 // export.ts

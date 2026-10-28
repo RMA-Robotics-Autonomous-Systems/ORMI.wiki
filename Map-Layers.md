@@ -265,6 +265,6 @@ Rules the contract relies on:
 - **Import runtime values only from `@workspace/ormi-core/map-layers/model`**, never a barrel that reaches React.
 - `presets` (optional) are ready-made servers offered in Settings > Add; once added they are ordinary records.
 
-`MAP_LAYER_PROVIDERS` is not read during the dashboard shell's render; its readers (`useMapLayerProviders`, used by the dialog control, the maps and the settings page) subscribe with `usePluginFiltersRevision`, so an adapter registered late still appears. The first registration of an id wins.
+`MAP_LAYER_PROVIDERS` is not read during the dashboard shell's render; its readers (`useMapLayerProviders`, used by the dialog control, the maps and the settings page) read it through `usePluginFilter`, so an adapter registered late still appears. The first registration of an id wins.
 
 The shipped adapters, their settings and their discovery strategy (GeoServer reads GWC WMTS and WMS capabilities, never the REST API) are documented in `plugins/ormi-map-servers/README.md`.
