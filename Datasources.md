@@ -146,6 +146,8 @@ function MyDatasourceProvider(props: DatasourceProviderSettings) {
 }
 ```
 
+The effect restarts the worker only when `props.id` changes, so settings that change without a restart (a rename) reach the running host through `host.updateSettings(...)` from a ref-sync effect: `useEffect(() => { hostRef.current?.updateSettings(props); });`.
+
 ### Registering the definition
 
 ```typescript

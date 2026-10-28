@@ -107,6 +107,8 @@ function MyDataSourceProvider(props: DatasourceProviderSettings) {
 export { MyDataSourceProvider };
 ```
 
+The effect restarts the worker only when `props.id` changes, so settings that change without a restart (a rename) reach the running host through `host.updateSettings(...)` from a ref-sync effect: `useEffect(() => { hostRef.current?.updateSettings(props); });`.
+
 ### 3. Define and register the datasource
 
 `DatasourceDefinition` requires `id`, `name`, `description`, `schema`, a `data` field (the default provider settings), and a `Provider`. Register it on `DATASOURCES_LIST` (note the required `priority`).

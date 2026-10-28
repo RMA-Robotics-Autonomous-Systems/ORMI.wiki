@@ -214,6 +214,8 @@ function MyDataSourceProvider(props: DatasourceProviderSettings) {
 export { MyDataSourceProvider };
 ```
 
+The effect restarts the worker only when `props.id` changes, so settings that change without a restart (a rename) reach the running host through `host.updateSettings(...)` from a ref-sync effect: `useEffect(() => { hostRef.current?.updateSettings(props); });`.
+
 ### Creating a Plugin
 
 Register definitions through hooks in the constructor. `addFilter` requires `{ id, priority, filter }` — `priority` is **required**. Hook names come from the `PluginsHooks` enum (e.g. `WIDGETS_LIST`, `DATASOURCES_LIST`, `JSON_FORMS_RENDERER`, `TRANSFORM_TREE`, `MAP_LOCAL_VISUALIZERS`).

@@ -206,6 +206,8 @@ function MyProvider(props: DatasourceProviderSettings) {
 }
 ```
 
+The effect restarts the worker only when `props.id` changes, so settings that change without a restart (a rename) reach the running host through `host.updateSettings(...)` from a ref-sync effect: `useEffect(() => { hostRef.current?.updateSettings(props); });`.
+
 ### Consuming data (widget side)
 
 Widgets do not call any `datasource.subscribe`/`.on(...)` API. Inside a `LocalDataSourcesProvider`, read buffered data with `useLocalDataSource()`:
